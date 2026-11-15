@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import Home from './pages/Home.tsx'
-import SingleCycle from './pages/SingleCycle.tsx'
-import Assembler from './pages/Assembler.tsx'
-import Translator from './pages/Translator.tsx'
-import Adder from './pages/Adder.tsx'
-import Multicycle from './pages/Multicycle.tsx'
-import DatapathBuilder from './pages/DatapathBuilder.tsx'
 import { BASE_PROFILE, EXT_PROFILE } from './lib/profiles.ts'
+const SingleCycle = lazy(() => import('./pages/SingleCycle.tsx'))
+const Assembler = lazy(() => import('./pages/Assembler.tsx'))
+const Translator = lazy(() => import('./pages/Translator.tsx'))
+const Adder = lazy(() => import('./pages/Adder.tsx'))
+const Multicycle = lazy(() => import('./pages/Multicycle.tsx'))
+const DatapathBuilder = lazy(() => import('./pages/DatapathBuilder.tsx'))
 
 /** Routes are kept in the URL hash so the app works as a plain static site. */
 export type Route = 'home' | 'single-cycle' | 'single-cycle-extended' | 'multicycle' | 'assembler' | 'translator' | 'adder' | 'builder'
@@ -57,15 +57,25 @@ export default function App() {
   }, [])
 
 
+  return (
+    <Suspense fallback={<div className="page-loading" role="status">Loading…</div>}>
+      <Page route={route} navigate={navigate} />
+    </Suspense>
+  )
+}
+
+/** The page for a route. Every tool except the home page is downloaded only when it is first opened. */
+function Page({ route, navigate }: { route: Route; navigate: (r: Route) => void }) {
+  const home = () => navigate('home')
   if (route === 'single-cycle' || route === 'single-cycle-extended') {
     const profile = route === 'single-cycle' ? BASE_PROFILE : EXT_PROFILE
     // key: switching processors starts a fresh page with that processor's saved program
-    return <SingleCycle key={route} profile={profile} onHome={() => navigate('home')} />
+    return <SingleCycle key={route} profile={profile} onHome={home} />
   }
-  if (route === 'multicycle') return <Multicycle onHome={() => navigate('home')} />
-  if (route === 'builder') return <DatapathBuilder onHome={() => navigate('home')} />
-  if (route === 'adder') return <Adder onHome={() => navigate('home')} />
-  if (route === 'translator') return <Translator onHome={() => navigate('home')} />
-  if (route === 'assembler') return <Assembler onHome={() => navigate('home')} />
+  if (route === 'multicycle') return <Multicycle onHome={home} />
+  if (route === 'builder') return <DatapathBuilder onHome={home} />
+  if (route === 'adder') return <Adder onHome={home} />
+  if (route === 'translator') return <Translator onHome={home} />
+  if (route === 'assembler') return <Assembler onHome={home} />
   return <Home navigate={navigate} />
 }

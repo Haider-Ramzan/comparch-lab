@@ -205,6 +205,7 @@ export default function DatapathBuilder({ onHome }: Props) {
       <HelpDrawer open={help} onClose={closeHelp} title="Help — Datapath Builder"><BuilderHelp /></HelpDrawer>
 
       <main className="page bd-page">
+        <h1 className="sr-only">Datapath Builder</h1>
         {tab === 'build' && (
           <div className="bd-build">
             <aside className="card bd-palette">

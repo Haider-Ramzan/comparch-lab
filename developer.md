@@ -113,6 +113,8 @@ visualizer/
 ├─ developer.md                 this file
 ├─ docs/screenshots/            images used in README.md
 ├─ .gitignore                   node_modules, dist and downloaded RARS tests stay out of git
+├─ vercel.json                  hosting: security headers, long caching for /assets, /tool → /#/tool redirects
+├─ public/                      copied as-is into the site: robots.txt, og-image.png (link preview)
 ├─ src/
 │  ├─ main.tsx                  entry: fonts, styles, <App/>
 │  ├─ App.tsx                   hash router and page titles
@@ -192,6 +194,9 @@ visualizer/
 
 `SingleCycle` is mounted with `key={route}`, so switching processors gives a fresh component with that
 processor's own saved program.
+
+**Code splitting.** `App.tsx` loads the home page eagerly and every tool with `React.lazy`, so a
+visitor downloads a tool's code only when they open it (first load ≈ 93 KB of JavaScript, gzipped).
 
 **State** is plain React state in each page; there is no global store. The simulator on the assembler
 page is a mutable class instance kept in a `useRef`; after each action the page bumps a counter to
