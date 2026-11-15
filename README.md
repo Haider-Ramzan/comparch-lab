@@ -6,6 +6,8 @@ Harris & Harris, *Digital Design and Computer Architecture — RISC-V Edition* (
 Write assembly, watch it become machine code, and trace every signal through the hardware —
 one step at a time, with every value explained.
 
+**Use it online: [comparch-lab.vercel.app](https://comparch-lab.vercel.app)** (nothing to install).
+
 | | Tool | Status |
 |---|---|---|
 | 01 | **Single-Cycle Processor — Base** · the textbook datapath | ✅ Available |

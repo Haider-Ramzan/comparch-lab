@@ -14,3 +14,7 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Vercel: local project link and the access token it downloads
+.vercel
+.env*
