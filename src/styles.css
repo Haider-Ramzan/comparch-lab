@@ -564,6 +564,8 @@ table.ref td:last-child { text-align: right; padding-right: 0; }
 .soon-d { display: block; font-size: 13px; color: var(--faint); line-height: 1.45; margin-top: 2px; }
 
 .home-foot { padding: 28px 0 0; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; text-align: center; }
+.home-foot p { margin: 0; }
+.home-foot .home-legal { margin-top: 8px; font-size: 12px; max-width: 760px; margin-inline: auto; }
 
 @media (max-width: 960px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-bottom: 36px; }

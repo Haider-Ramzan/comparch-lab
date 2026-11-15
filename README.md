@@ -46,7 +46,7 @@ one step at a time, with every value explained.
 9. [Concepts the tools teach (with diagrams)](#concepts-the-tools-teach)
 10. [Testing](#testing)
 11. [What is not supported](#what-is-not-supported)
-12. [Credits and licences](#credits-and-licences)
+12. [Licence, credits and disclaimer](#licence-credits-and-disclaimer)
 
 For how the code works inside, see **[developer.md](developer.md)**.
 
@@ -717,7 +717,28 @@ pattern (`addi x1, x0, 0xFFFFF800`), running code copied into `.data`, and UTF-8
 
 ---
 
-## Credits and licences
+## Licence, credits and disclaimer
+
+### Licence
+
+The code of CompArch Lab is released under the **[MIT licence](LICENSE)**: you may use, copy, modify
+and share it, including in your own projects, as long as the copyright notice and licence text stay
+with it.
+
+### Disclaimer
+
+CompArch Lab is an **independent educational project**. It is **not affiliated with, sponsored by or
+endorsed by** Sarah L. Harris, David Harris, Morgan Kaufmann or Elsevier. The textbook is cited so that
+readers can follow along; the book itself is not included. Every diagram is drawn by this project and
+every explanation is written in its own words. The only material taken from the book is one short,
+credited example program (the "Textbook program" example).
+To study the material properly, use a copy of the book.
+
+RISC-V is a trademark of RISC-V International, used here only to describe the instruction set the
+tools implement. The software is provided "as is", without warranty of any kind (see the licence).
+
+### Credits
+
 
 - The processor designs, control encodings and conventions follow **Sarah L. Harris & David Harris,
   *Digital Design and Computer Architecture, RISC-V Edition* (Morgan Kaufmann, 2021).**
@@ -725,4 +746,5 @@ pattern (`addi x1, x0, 0xFFFFF800`), running code copied into `.data`, and UTF-8
 - The assembler's system-call numbers and default memory layout follow **RARS**
   (MIT licence). RARS's test programs (MIT licence; the riscv-tests suite is BSD licensed) are **not
   included** in this project — `npm run test:rars:fetch` downloads them when you want to run them.
-- Built with React, TypeScript and Vite. Fonts: IBM Plex Sans and IBM Plex Mono.
+- Built with React (MIT licence), TypeScript and Vite. Fonts: IBM Plex Sans and IBM Plex Mono
+  (SIL Open Font License 1.1), bundled through Fontsource.
