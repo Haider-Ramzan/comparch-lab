@@ -1,0 +1,16 @@
+# dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# RARS test programs are downloaded on demand (npm run test:rars:fetch), not committed
+tests/rars/cache/
+
+# logs and editor / OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
