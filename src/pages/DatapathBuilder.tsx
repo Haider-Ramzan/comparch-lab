@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Theme } from '../lib/theme.ts'
 import type { Comp, CycleResult, Design, MachineState, Program } from '../lib/builder.ts'
 import {
   ALU_OPS, KIND_NAME, LoopError, PALETTE, addComp, freeSpot, bookDesign, compById, cycle, designIssues, findPort, inProgram, initialState,
@@ -14,7 +13,7 @@ import { assembleProgram } from '../lib/asm/assembler.ts'
 import { decode, disasm } from '../lib/asm/decode.ts'
 import { EXAMPLES } from '../lib/examples.ts'
 
-interface Props { theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { onHome: () => void }
 type Tab = 'build' | 'control' | 'run'
 
 const STORE = 'comparch-builder-v1'
@@ -56,7 +55,7 @@ const CODE_EXAMPLES = EXAMPLES.slice(0, 4).flatMap(ex => {
 
 const MAX_CYCLES = 2000
 
-export default function DatapathBuilder({ theme, toggleTheme, onHome }: Props) {
+export default function DatapathBuilder({ onHome }: Props) {
   const saved = useMemo(load, [])
   const [d, setDRaw] = useState<Design>(saved.design)
   const [past, setPast] = useState<Design[]>([])
@@ -196,7 +195,7 @@ export default function DatapathBuilder({ theme, toggleTheme, onHome }: Props) {
 
   return (
     <div className="app bd-app">
-      <ToolHeader title="Datapath Builder" onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title="Datapath Builder" onHome={onHome} onHelp={() => setHelp(true)}>
         <div className="seg seg--big" role="tablist" aria-label="View">
           {([['build', 'Datapath'], ['control', 'Control unit'], ['run', 'Run']] as const).map(([k, t]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'is-on' : ''} onClick={() => setTab(k)}>{t}</button>

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Theme } from '../lib/theme.ts'
 import { assembleProgram, LAYOUT_PRESETS } from '../lib/asm/assembler.ts'
 import type { RegStyle } from '../lib/asm/decode.ts'
 import { decode } from '../lib/asm/decode.ts'
@@ -12,7 +11,7 @@ import { AsmEditor } from '../components/asm/AsmEditor.tsx'
 import { Anatomy } from '../components/translator/Anatomy.tsx'
 import type { Direction } from '../components/translator/Anatomy.tsx'
 
-interface Props { theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { onHome: () => void }
 
 const STORE = 'comparch-translator-v1'
 interface Saved { direction: Direction; asmSrc: string; hexSrc: string; base: string; style: RegStyle; usePseudo: boolean }
@@ -73,7 +72,7 @@ function WordEditor({ src, setSrc, base, style }: { src: string; setSrc: (s: str
   )
 }
 
-export default function Translator({ theme, toggleTheme, onHome }: Props) {
+export default function Translator({ onHome }: Props) {
   const saved = useMemo(load, [])
   const [direction, setDirection] = useState<Direction>(saved.direction ?? 'decode')
   const [asmSrc, setAsmSrc] = useState(saved.asmSrc ?? ENC_EXAMPLES[0].src)
@@ -131,7 +130,7 @@ export default function Translator({ theme, toggleTheme, onHome }: Props) {
 
   return (
     <div className="app tr-app">
-      <ToolHeader title="Machine Code Translator" onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title="Machine Code Translator" onHome={onHome} onHelp={() => setHelp(true)}>
         <div className="seg seg--big" role="tablist" aria-label="Direction">
           <button role="tab" aria-selected={direction === 'encode'} className={direction === 'encode' ? 'is-on' : ''} onClick={() => { setDirection('encode'); setSel(0) }}>Assembly <span aria-hidden>→</span><span className="sr-only">to</span> Machine code</button>
           <button role="tab" aria-selected={direction === 'decode'} className={direction === 'decode' ? 'is-on' : ''} onClick={() => { setDirection('decode'); setSel(0) }}>Machine code <span aria-hidden>→</span><span className="sr-only">to</span> Assembly</button>

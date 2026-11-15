@@ -5,7 +5,6 @@ import type { Example, InitMem, InitReg } from '../lib/examples.ts'
 import { MC_PROFILE } from '../lib/profiles.ts'
 import { STATES, STATE_ORDER, TC_MULTI, TC_SINGLE, codeClashes, mcReset } from '../lib/multicycle.ts'
 import { hex } from '../lib/format.ts'
-import type { Theme } from '../lib/theme.ts'
 import { SingleCycleHelp, WriteStage } from '../components/WriteStage.tsx'
 import { EncodeStage } from '../components/EncodeStage.tsx'
 import { McRun } from '../components/mc/McRun.tsx'
@@ -30,9 +29,9 @@ const STAGES: { id: Stage; n: number; label: string; sub: string }[] = [
   { id: 'run', n: 3, label: 'Run', sub: 'cycle by cycle' },
 ]
 
-interface Props { theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { onHome: () => void }
 
-export default function Multicycle({ theme, toggleTheme, onHome }: Props) {
+export default function Multicycle({ onHome }: Props) {
   const profile = MC_PROFILE
   const saved = useMemo(() => load(profile.storeKey), [profile.storeKey])
   const ex0 = profile.examples[0]
@@ -90,7 +89,7 @@ export default function Multicycle({ theme, toggleTheme, onHome }: Props) {
 
   return (
     <div className="app">
-      <ToolHeader title={profile.title} onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title={profile.title} onHome={onHome} onHelp={() => setHelp(true)}>
         <nav className="stepper" aria-label="Stages">
           {STAGES.map((s, i) => {
             const locked = s.id !== 'write' && !asm.ok

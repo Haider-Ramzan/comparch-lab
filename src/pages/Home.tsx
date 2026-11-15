@@ -1,14 +1,11 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 import type { Route } from '../App.tsx'
-import type { Theme } from '../lib/theme.ts'
 import { assemble, fieldsOf, hex32 } from '../lib/riscv.ts'
 import { BitGrid } from '../components/BitGrid.tsx'
 import { BrandMark } from '../components/BrandMark.tsx'
 
 interface Props {
-  theme: Theme
-  toggleTheme: () => void
   navigate: (r: Route) => void
 }
 
@@ -150,7 +147,7 @@ function ToolCard({ tool, navigate }: { tool: Tool; navigate: (r: Route) => void
   )
 }
 
-export default function Home({ theme, toggleTheme, navigate }: Props) {
+export default function Home({ navigate }: Props) {
   const demo = useMemo(() => assemble('add x1, x2, x3').program[0], [])
 
   return (
@@ -161,11 +158,6 @@ export default function Home({ theme, toggleTheme, navigate }: Props) {
           <span className="brand-name">CompArch Lab</span>
         </div>
         <div />
-        <div className="top-actions">
-          <button className="btn btn--ghost btn--sm" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-            <span aria-hidden>{theme === 'dark' ? '☀' : '☾'}</span><span className="hide-sm">{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </button>
-        </div>
       </header>
 
       <main className="page home-page">

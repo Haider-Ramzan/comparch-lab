@@ -6,58 +6,6 @@
   --font: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-  --bg: #0a0e15;
-  --bg-2: #0e131c;
-  --panel: #121824;
-  --panel-2: #182030;
-  --line: #243044;
-  --line-2: #33425c;
-  --text: #e8edf6;
-  --muted: #94a1b8;
-  --faint: #808ca4;
-  --zero: #4f5a6e;
-  --wire0: #7586a3;
-  --crit: #ff6f91;
-  --chart-1: #c4821f; /* validated: dark surface, CVD-safe pair */
-  --chart-2: #3b9be6; /* empty (all-zero) values: deliberately quiet; exact value is in the tooltip */
-
-  --data: #ffb84d;
-  --data-done: #9a7436;
-  --data-soft: rgba(255, 184, 77, 0.12);
-  --ctrl: #5cb8ff;
-  --ctrl-done: #2f6a9c;
-  --ctrl-soft: rgba(92, 184, 255, 0.12);
-  --wire-idle: #323d52;
-  --flow: #fff6e0;
-
-  --comp: #161d2b;
-  --comp-active: #22230f;
-  --comp-stroke: #55627b;
-
-  --ok: #4fd68a;
-  --err: #ff7a7a;
-  --err-soft: rgba(255, 122, 122, 0.1);
-  --warn: #f2c94c;
-
-  --f-op: #c79bf2;
-  --f-rd: #5fd692;
-  --f-funct3: #f0cf5e;
-  --f-rs1: #6db9ff;
-  --f-rs2: #ff93b6;
-  --f-funct7: #4fd3ca;
-  --f-imm: #ff9f66;
-  --c0: #ff9f66;
-  --c1: #f0cf5e;
-  --c2: #ff7fa0;
-  --c3: #b99cff;
-
-  --on-primary: #1b1304;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-  --radius: 14px;
-  color-scheme: dark;
-}
-
-:root[data-theme='light'] {
   --bg: #f4f1ea;
   --bg-2: #ece8de;
   --panel: #fffdf9;
@@ -70,8 +18,8 @@
   --zero: #a3a9b4;
   --wire0: #8c93a0;
   --crit: #c02a63;
-  --chart-1: #c2560a;
-  --chart-2: #1668c9;
+  --chart-1: #c2560a; /* validated: dark surface, CVD-safe pair */
+  --chart-2: #1668c9; /* empty (all-zero) values: deliberately quiet; exact value is in the tooltip */
 
   --data: #c2560a;
   --data-done: #d9a06e;
@@ -105,6 +53,7 @@
 
   --on-primary: #fff;
   --shadow: 0 10px 30px rgba(60, 50, 30, 0.14);
+  --radius: 14px;
   color-scheme: light;
 }
 

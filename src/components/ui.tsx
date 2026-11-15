@@ -1,6 +1,6 @@
 /**
  * Shared interface pieces, so every tool looks and behaves the same:
- *  - ToolHeader   one header layout: back to tools · mode controls · help + theme
+ *  - ToolHeader   one header layout: back to tools · mode controls · help
  *  - HelpDrawer   reference material on demand (progressive disclosure) — `?` opens, Esc closes
  *  - ExampleMenu  one compact menu instead of a row of example buttons
  *  - Fold         a collapsible section whose closed state still summarises what is inside
@@ -8,7 +8,6 @@
 import type { ReactNode } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Theme } from '../lib/theme.ts'
 import { BrandMark } from './BrandMark.tsx'
 
 /** True while the help drawer is open; page-level keyboard shortcuts should pause. */
@@ -36,13 +35,11 @@ export function useHelp(): [boolean, (v: boolean) => void] {
 interface HeaderProps {
   title: string
   onHome: () => void
-  theme: Theme
-  toggleTheme: () => void
   onHelp?: () => void
   children?: ReactNode
 }
 
-export function ToolHeader({ title, onHome, theme, toggleTheme, onHelp, children }: HeaderProps) {
+export function ToolHeader({ title, onHome, onHelp, children }: HeaderProps) {
   return (
     <header className="top">
       <button className="brand brand--link" onClick={onHome} title="Back to all tools">
@@ -59,9 +56,6 @@ export function ToolHeader({ title, onHome, theme, toggleTheme, onHelp, children
             <span className="help-q" aria-hidden>?</span><span className="hide-sm">Help</span>
           </button>
         )}
-        <button className="btn btn--ghost btn--sm" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-          <span aria-hidden>{theme === 'dark' ? '☀' : '☾'}</span><span className="hide-sm">{theme === 'dark' ? 'Light' : 'Dark'}</span>
-        </button>
       </div>
     </header>
   )

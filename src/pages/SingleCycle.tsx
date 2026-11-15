@@ -10,7 +10,6 @@ import { RunStage } from '../components/RunStage.tsx'
 import type { RunState } from '../components/RunStage.tsx'
 
 type Stage = 'write' | 'encode' | 'run'
-import type { Theme } from '../lib/theme.ts'
 import { HelpDrawer, ToolHeader, useHelp } from '../components/ui.tsx'
 
 interface Saved { source: string; regs: InitReg[]; mem: InitMem[] }
@@ -30,9 +29,9 @@ const STAGES: { id: Stage; n: number; label: string; sub: string }[] = [
   { id: 'run', n: 3, label: 'Run', sub: 'on the datapath' },
 ]
 
-interface Props { profile: Profile; theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { profile: Profile; onHome: () => void }
 
-export default function SingleCycle({ profile, theme, toggleTheme, onHome }: Props) {
+export default function SingleCycle({ profile, onHome }: Props) {
   const saved = useMemo(() => load(profile.storeKey), [profile.storeKey])
   const ex0 = profile.examples[0]
   const [stage, setStage] = useState<Stage>('write')
@@ -94,7 +93,7 @@ export default function SingleCycle({ profile, theme, toggleTheme, onHome }: Pro
 
   return (
     <div className="app">
-      <ToolHeader title={profile.title} onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title={profile.title} onHome={onHome} onHelp={() => setHelp(true)}>
         <nav className="stepper" aria-label="Stages">
           {STAGES.map((s, i) => {
             const locked = s.id !== 'write' && !asm.ok

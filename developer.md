@@ -65,7 +65,7 @@ The code is split into **pure logic** (`src/lib`, no React, fully unit-tested in
 ```mermaid
 flowchart TB
     subgraph UI["UI — src/pages and src/components"]
-        APP["App.tsx<br/>hash router + theme"]
+        APP["App.tsx<br/>hash router"]
         HOME["Home.tsx<br/>tool cards"]
         SC["SingleCycle.tsx<br/>Write → Encode → Run"]
         ASMP["Assembler.tsx<br/>Edit ↔ Execute"]
@@ -115,8 +115,8 @@ visualizer/
 ├─ .gitignore                   node_modules, dist and downloaded RARS tests stay out of git
 ├─ src/
 │  ├─ main.tsx                  entry: fonts, styles, <App/>
-│  ├─ App.tsx                   hash router and theme
-│  ├─ styles.css                all styling (light + dark tokens)
+│  ├─ App.tsx                   hash router and page titles
+│  ├─ styles.css                all styling (colour tokens on :root)
 │  ├─ pages/
 │  │  ├─ Home.tsx               landing page: ready tools + coming-next list
 │  │  ├─ SingleCycle.tsx        single-cycle visualizer, driven by a Profile
@@ -140,7 +140,6 @@ visualizer/
 │  │  ├─ datapathExt.ts         extended diagram (adds alu_pc, pct_r, immext_r, flags)
 │  │  ├─ examples.ts            example programs for the processor pages
 │  │  ├─ format.ts              hex / compact / signed number formatting
-│  │  ├─ theme.ts               theme load/save
 │  │  └─ asm/
 │  │     ├─ assembler.ts        full two-pass RV32IM assembler + layout presets
 │  │     ├─ decode.ts           decoder and disassembler
@@ -202,7 +201,6 @@ re-render.
 
 | Key | Contents |
 |---|---|
-| `comparch-lab-theme` | `"dark"` or `"light"` |
 | `riscv-visualizer-v1` | base processor: source, starting registers and memory |
 | `riscv-visualizer-ext-v1` | extended processor: the same |
 | `comparch-asm-v1` | assembler: source, layout, input, number format |
@@ -752,7 +750,7 @@ fits with the timeline visible.
 
 **Chart.** `DelayChart` plots the delay (Eq. 5.6) for k = 1 … N as one series, with ripple-carry as a
 dashed reference line, a crosshair tooltip, click / arrow-key + Enter to choose k, and a table view. Its
-colour (`--chart-1`) was checked with the dataviz palette validator in both themes.
+colour (`--chart-1`) was checked with the dataviz palette validator against the page background.
 
 ---
 
@@ -1090,10 +1088,10 @@ each screen focused without removing anything. Each principle maps to concrete c
 | **Progressive disclosure** | Reference material (instruction tables, not-supported lists, directives, system calls, shortcuts) lives in a Help drawer, not beside the editor. Rarely changed settings are folded. | `HelpDrawer`, `Fold` in `components/ui.tsx`; `SingleCycleHelp` in `WriteStage.tsx`; `AssemblerHelp`, `TranslatorHelp` in their pages |
 | **Recognition over recall** | A quiet "You can use R add sub … I addi …" line under the processor editor; folded sections still show their current values; tooltips on values. | `Supported` in `WriteStage.tsx`; `Fold` `summary` |
 | **Hick's law** (fewer visible choices) | One *Load an example…* menu instead of 4–6 buttons; one primary (amber) button per screen. | `ExampleMenu` |
-| **Consistency** | One header for every tool: back · modes in the middle · Help + theme on the right. Same Help, examples and fold patterns on every page. | `ToolHeader` |
+| **Consistency** | One header for every tool: back · modes in the middle · Help on the right. Same Help, examples and fold patterns on every page. | `ToolHeader` |
 | **Visual hierarchy / signal over noise** | Page titles say the task ("Decode machine code"), not the tool name again. Zero values use a quieter colour (`--zero`) so changed values pop out. Coming-soon tools are a compact list below the working ones. | `styles.css`, `Home.tsx` |
 | **Error prevention and visibility** | Invalid input turns a fold red and opens it; status lines use ✓ / ✕ as well as colour; the Next stage stays disabled until the program is valid. | `Fold invalid`, `.status` |
-| **Accessibility** | Secondary text meets WCAG AA (≥ 4.5 : 1 in both themes); small buttons are ≥ 32 px tall; everything is reachable by keyboard (translator rows use roving focus with ↑ ↓ Enter); the drawer is a modal dialog that traps and restores focus; `aria-current`, `aria-live`, `aria-keyshortcuts` and labelled controls; `prefers-reduced-motion` respected. | `ui.tsx`, `Translator.tsx`, `styles.css` |
+| **Accessibility** | Secondary text meets WCAG AA (≥ 4.5 : 1); small buttons are ≥ 32 px tall; everything is reachable by keyboard (translator rows use roving focus with ↑ ↓ Enter); the drawer is a modal dialog that traps and restores focus; `aria-current`, `aria-live`, `aria-keyshortcuts` and labelled controls; `prefers-reduced-motion` respected. | `ui.tsx`, `Translator.tsx`, `styles.css` |
 
 `ui.tsx` exports:
 
@@ -1110,12 +1108,11 @@ each screen focused without removing anything. Each principle maps to concrete c
 
 ## 13. Styling and theming
 
-All colours are CSS custom properties on `:root`, redefined under `:root[data-theme='light']`.
-`App.tsx` sets `data-theme` on `<html>`. Main tokens:
+The app has one light colour scheme. All colours are CSS custom properties on `:root`. Main tokens:
 
 | Token | Use |
 |---|---|
-| `--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--muted`, `--faint` | surfaces and text (`--faint` is AA-contrast: 5.25 : 1 dark, 4.7 : 1 light) |
+| `--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--muted`, `--faint` | surfaces and text (`--faint` is AA-contrast: 4.7 : 1) |
 | `--zero` | all-zero register / memory values, deliberately quieter |
 | `--data` (amber) | data wires, values, primary buttons |
 | `--ctrl` (blue) | control signals, "new" hardware |

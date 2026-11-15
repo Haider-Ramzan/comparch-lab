@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Theme } from './lib/theme.ts'
-import { loadTheme, saveTheme } from './lib/theme.ts'
 import Home from './pages/Home.tsx'
 import SingleCycle from './pages/SingleCycle.tsx'
 import Assembler from './pages/Assembler.tsx'
@@ -40,7 +38,6 @@ const routeFromHash = (): Route => ROUTES[window.location.hash] ?? 'home'
 
 export default function App() {
   const [route, setRoute] = useState<Route>(routeFromHash)
-  const [theme, setTheme] = useState<Theme>(loadTheme)
 
   useEffect(() => {
     const onHash = () => {
@@ -52,11 +49,6 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    saveTheme(theme)
-  }, [theme])
-
-  useEffect(() => {
     document.title = TITLES[route]
   }, [route])
 
@@ -64,17 +56,16 @@ export default function App() {
     window.location.hash = r === 'home' ? '#/' : `#/${r}`
   }, [])
 
-  const toggleTheme = useCallback(() => setTheme(t => (t === 'dark' ? 'light' : 'dark')), [])
 
   if (route === 'single-cycle' || route === 'single-cycle-extended') {
     const profile = route === 'single-cycle' ? BASE_PROFILE : EXT_PROFILE
     // key: switching processors starts a fresh page with that processor's saved program
-    return <SingleCycle key={route} profile={profile} theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
+    return <SingleCycle key={route} profile={profile} onHome={() => navigate('home')} />
   }
-  if (route === 'multicycle') return <Multicycle theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
-  if (route === 'builder') return <DatapathBuilder theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
-  if (route === 'adder') return <Adder theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
-  if (route === 'translator') return <Translator theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
-  if (route === 'assembler') return <Assembler theme={theme} toggleTheme={toggleTheme} onHome={() => navigate('home')} />
-  return <Home theme={theme} toggleTheme={toggleTheme} navigate={navigate} />
+  if (route === 'multicycle') return <Multicycle onHome={() => navigate('home')} />
+  if (route === 'builder') return <DatapathBuilder onHome={() => navigate('home')} />
+  if (route === 'adder') return <Adder onHome={() => navigate('home')} />
+  if (route === 'translator') return <Translator onHome={() => navigate('home')} />
+  if (route === 'assembler') return <Assembler onHome={() => navigate('home')} />
+  return <Home navigate={navigate} />
 }

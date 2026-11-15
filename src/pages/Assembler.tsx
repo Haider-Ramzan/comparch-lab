@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Theme } from '../lib/theme.ts'
 import type { Layout } from '../lib/asm/assembler.ts'
 import { LAYOUT_PRESETS, assembleProgram } from '../lib/asm/assembler.ts'
 import { Simulator } from '../lib/asm/sim.ts'
@@ -13,7 +12,7 @@ import { LayoutCard, parseLayout, toFields } from '../components/asm/LayoutCard.
 import type { NumFmt } from '../components/asm/panels.tsx'
 import { LastStep, MemoryPanel, Registers, StackPanel, TextSegment } from '../components/asm/panels.tsx'
 
-interface Props { theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { onHome: () => void }
 
 const STORE = 'comparch-asm-v1'
 
@@ -25,7 +24,7 @@ function load(): Partial<Saved> {
 
 const hx = (v: number) => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(8, '0')
 
-export default function Assembler({ theme, toggleTheme, onHome }: Props) {
+export default function Assembler({ onHome }: Props) {
   const saved = useMemo(load, [])
   const [source, setSource] = useState(saved.source ?? ASM_EXAMPLES[0].source)
   const [layoutKey, setLayoutKey] = useState<LayoutKey>(saved.layoutKey ?? 'rars')
@@ -98,7 +97,7 @@ export default function Assembler({ theme, toggleTheme, onHome }: Props) {
 
   return (
     <div className="app asm-app">
-      <ToolHeader title="RISC-V Assembler" onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title="RISC-V Assembler" onHome={onHome} onHelp={() => setHelp(true)}>
         <nav className="stepper" aria-label="Mode">
           <div className="stepper-item">
             <button className={`stepper-btn ${mode === 'edit' ? 'is-current' : ''}`} aria-current={mode === 'edit' ? 'step' : undefined} onClick={() => setMode('edit')}>

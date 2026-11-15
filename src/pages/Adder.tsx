@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Theme } from '../lib/theme.ts'
 import type { AdderConfig, Bit, ShortAt } from '../lib/cla.ts'
 import { MAX_N, delayOf, describePath, evaluate, gateCount, maskN, parseOperand, rippleDelay, textbook } from '../lib/cla.ts'
 import { ExampleMenu, Fold, HelpDrawer, HelpSection, Keys, ToolHeader, drawerOpen, isTyping, useHelp } from '../components/ui.tsx'
@@ -7,7 +6,7 @@ import { Overview } from '../components/adder/Overview.tsx'
 import { BlockView, MAX_DETAIL } from '../components/adder/BlockView.tsx'
 import { DelayChart } from '../components/adder/DelayChart.tsx'
 
-interface Props { theme: Theme; toggleTheme: () => void; onHome: () => void }
+interface Props { onHome: () => void }
 
 const STORE = 'comparch-adder-v1'
 interface Saved { n: number; k: number; shortAt: ShortAt; tGate: number; tFA: number; a: string; b: string; cin: Bit; crit: boolean; times: boolean }
@@ -20,7 +19,7 @@ const hexOf = (v: bigint, n: number) => '0x' + v.toString(16).toUpperCase().padS
 const randBig = (n: number) => { let v = 0n; for (let i = 0; i < n; i++) if (Math.random() < 0.5) v |= 1n << BigInt(i); return v }
 const pattern = (n: number, startOne: boolean) => { let v = 0n; for (let i = 0; i < n; i++) if ((i % 2 === 0) === startOne) v |= 1n << BigInt(i); return v }
 
-export default function Adder({ theme, toggleTheme, onHome }: Props) {
+export default function Adder({ onHome }: Props) {
   const saved = useMemo(load, [])
   const [n, setNRaw] = useState(clampInt(saved.n ?? 32, 1, MAX_N))
   const [k, setKRaw] = useState(clampInt(saved.k ?? 4, 1, saved.n ?? 32))
@@ -137,7 +136,7 @@ export default function Adder({ theme, toggleTheme, onHome }: Props) {
 
   return (
     <div className="app adder-app">
-      <ToolHeader title="Carry-Lookahead Adder" onHome={onHome} theme={theme} toggleTheme={toggleTheme} onHelp={() => setHelp(true)}>
+      <ToolHeader title="Carry-Lookahead Adder" onHome={onHome} onHelp={() => setHelp(true)}>
         <div className="seg seg--big" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === 'whole'} className={view === 'whole' ? 'is-on' : ''} onClick={() => setView('whole')}>Whole adder</button>
           <button role="tab" aria-selected={view === 'block'} className={view === 'block' ? 'is-on' : ''} onClick={() => setView('block')}>Inside a block</button>
