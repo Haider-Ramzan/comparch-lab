@@ -221,7 +221,7 @@ export default function Home({ navigate }: Props) {
           <p>Built for learning. Encodings, control signals and datapaths follow the conventions of Harris &amp; Harris (2021).</p>
           <p className="home-legal">
             An independent educational project, not affiliated with or endorsed by the textbook's authors or publisher.
-            RISC-V is a trademark of RISC-V International. Code released under the MIT licence.
+            RISC-V is a trademark of RISC-V International.
           </p>
         </footer>
       </main>
