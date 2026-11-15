@@ -12,7 +12,7 @@ export function loadTheme(): Theme {
   } catch {
     /* storage unavailable */
   }
-  return 'dark'
+  return 'light' // the default for new visitors
 }
 
 export function saveTheme(t: Theme) {
