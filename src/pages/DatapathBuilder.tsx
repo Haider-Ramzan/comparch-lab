@@ -267,14 +267,14 @@ export default function DatapathBuilder({ onHome }: Props) {
                   <span className="dim">Cycle {cycleNo}</span>
                   <span>PC <code>{hex32(cur.pc)}</code></span>
                   {done ? (
-                    <span className="ad-ok">{pos === 0 && !parsed.words.length ? 'No program loaded' : `Finished after ${cycleNo} cycle${cycleNo === 1 ? '' : 's'}: PC ${hex32(cur.pc)} is ${cur.pc % 4 ? 'not a multiple of 4' : 'outside the program'}`}</span>
+                    <span className="cla-ok">{pos === 0 && !parsed.words.length ? 'No program loaded' : `Finished after ${cycleNo} cycle${cycleNo === 1 ? '' : 's'}: PC ${hex32(cur.pc)} is ${cur.pc % 4 ? 'not a multiple of 4' : 'outside the program'}`}</span>
                   ) : (
                     <>
                       <span><code>{hex32(instr)}</code> <b>{dec.valid ? disasm(dec) : '(not an RV32I instruction)'}</b></span>
-                      <span className={mainName ? 'dim' : 'ad-bad'}>{mainName ? `main decoder row: ${mainName}` : 'no main decoder row for this opcode: every control signal is 0'}</span>
+                      <span className={mainName ? 'dim' : 'cla-bad'}>{mainName ? `main decoder row: ${mainName}` : 'no main decoder row for this opcode: every control signal is 0'}</span>
                     </>
                   )}
-                  {hist.paused && pos === hist.st.length - 1 && !done && <span className="ad-bad">Paused after {MAX_CYCLES} more cycles. If the program loops forever it never ends; press Run to the end to keep going.</span>}
+                  {hist.paused && pos === hist.st.length - 1 && !done && <span className="cla-bad">Paused after {MAX_CYCLES} more cycles. If the program loops forever it never ends; press Run to the end to keep going.</span>}
                 </div>
                 {(curRes.err || hist.err) && <p className="lf-err">{curRes.err ?? hist.err}</p>}
               </div>
@@ -318,10 +318,10 @@ function Inspector({ d, setD, comp, wire, onDelete, issues, onError }: { d: Desi
         )}
         {comp.kind === 'mux' && (
           <div className="bd-params">
-            <div className="ad-field"><span className="lf-l">Data inputs</span>
+            <div className="cla-field"><span className="lf-l">Data inputs</span>
               <div className="seg" role="group" aria-label="Number of inputs">{[2, 3, 4].map(n => <button key={n} className={(comp.n ?? 2) === n ? 'is-on' : ''} onClick={() => change(comp.id, { n })}>{n}</button>)}</div>
             </div>
-            <div className="ad-field"><span className="lf-l">Width</span>
+            <div className="cla-field"><span className="lf-l">Width</span>
               <div className="seg" role="group" aria-label="Data width">{[1, 2, 3, 5, 32].map(w => <button key={w} className={(comp.width ?? 32) === w ? 'is-on' : ''} onClick={() => change(comp.id, { width: w })}>{w}</button>)}</div>
             </div>
             <p className="bd-tiny dim">Select: {selWidth(comp.n ?? 2)} bit{selWidth(comp.n ?? 2) > 1 ? 's' : ''}. Give it a control signal from the control unit (add one in the Control unit tab).</p>
@@ -330,12 +330,12 @@ function Inspector({ d, setD, comp, wire, onDelete, issues, onError }: { d: Desi
         {comp.kind === 'const' && (
           <div className="bd-params">
             <label className="lf"><span className="lf-l">Value</span><input type="number" min={0} max={4294967295} value={comp.value ?? 0} onChange={e => { const v = Math.max(0, Math.min(0xffffffff, Math.floor(Number(e.target.value) || 0))); change(comp.id, { value: v, name: String(v) }, false) }} /></label>
-            <div className="ad-field"><span className="lf-l">Width</span>
+            <div className="cla-field"><span className="lf-l">Width</span>
               <div className="seg" role="group" aria-label="Width">{[1, 2, 3, 5, 32].map(w => <button key={w} className={(comp.width ?? 32) === w ? 'is-on' : ''} onClick={() => change(comp.id, { width: w })}>{w}</button>)}</div>
             </div>
           </div>
         )}
-        <h3 className="ad-h3">Connections</h3>
+        <h3 className="cla-h3">Connections</h3>
         <ul className="bd-conns">
           {ports.map(p => {
             const inW = p.dir === 'in' ? wireInto(d, { c: comp.id, p: p.id }) : undefined
@@ -344,7 +344,7 @@ function Inspector({ d, setD, comp, wire, onDelete, issues, onError }: { d: Desi
             return (
               <li key={p.id}>
                 <span className="bd-conn-p">{p.dir === 'in' ? '→' : '←'} <b>{p.label || p.id}</b> <span className="dim">{p.width}b</span></span>
-                <span className="bd-conn-t">{p.dir === 'in' ? (inW ? `from ${nm(inW.from.c, inW.from.p)}` : <span className="ad-bad">not connected</span>) : (outs.length ? outs.map(w => nm(w.to.c, w.to.p)).join(', ') : <span className="dim">unused</span>)}</span>
+                <span className="bd-conn-t">{p.dir === 'in' ? (inW ? `from ${nm(inW.from.c, inW.from.p)}` : <span className="cla-bad">not connected</span>) : (outs.length ? outs.map(w => nm(w.to.c, w.to.p)).join(', ') : <span className="dim">unused</span>)}</span>
               </li>
             )
           })}
@@ -379,8 +379,8 @@ function Inspector({ d, setD, comp, wire, onDelete, issues, onError }: { d: Desi
         <li>Drag the middle segment of a wire to tidy its route.</li>
         <li>New control signals and opcodes: <b>Control unit</b> tab. Try it out: <b>Run</b> tab.</li>
       </ul>
-      <h3 className="ad-h3">Check</h3>
-      {issues.length ? <ul className="fine bd-issues">{issues.slice(0, 12).map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="ad-ok bd-tiny">✓ Every input is connected and every wire's widths match.</p>}
+      <h3 className="cla-h3">Check</h3>
+      {issues.length ? <ul className="fine bd-issues">{issues.slice(0, 12).map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="cla-ok bd-tiny">✓ Every input is connected and every wire's widths match.</p>}
     </>
   )
 }
@@ -392,14 +392,14 @@ function ThisCycle({ r, d }: { r: CycleResult; d: Design }) {
       <div className="card-head"><h2>This cycle</h2></div>
       <div className="bd-cyclegrid">
         <div>
-          <h3 className="ad-h3">Control signals</h3>
+          <h3 className="cla-h3">Control signals</h3>
           <div className="bd-sigchips">
             {ctrl.map(([k, v]) => <span key={k} className={`bd-sigchip ${/1/.test(v) ? 'is-1' : ''}`} title={d.signals.find(s => s.name === k)?.book === false ? 'your signal' : undefined}>{k} <code>{v}</code></span>)}
           </div>
           <p className="bd-tiny dim">ALUControl {r.cu.raw.ALUControl} = {ALU_OPS[r.cu.values.ALUControl] ?? 'no operation (0)'}{r.cu.aluRow === null ? ' · no ALU decoder row matched' : ''}</p>
         </div>
         <div>
-          <h3 className="ad-h3">At the clock edge</h3>
+          <h3 className="cla-h3">At the clock edge</h3>
           <ul className="fine bd-edge">
             <li>PC ← <code>{hex32(r.next.pc)}</code></li>
             <li>{r.regWrite ? <>x{r.regWrite.reg} ← <code>{hex32(r.regWrite.value)}</code> ({r.regWrite.value | 0})</> : <span className="dim">no register written</span>}</li>

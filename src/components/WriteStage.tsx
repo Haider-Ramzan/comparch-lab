@@ -85,14 +85,14 @@ export function WriteStage({ profile, source, setSource, asm, regs, setRegs, mem
       </div>
 
       {profile.banner ? (
-        <div className="banner">
-          <span className="banner-dot" aria-hidden />
+        <div className="infobar">
+          <span className="infobar-dot" aria-hidden />
           <span>{profile.banner}</span>
           <button className="link" onClick={onHelp}>How it differs</button>
         </div>
       ) : profile.whatsNew && (
-        <div className="banner">
-          <span className="banner-dot" aria-hidden />
+        <div className="infobar">
+          <span className="infobar-dot" aria-hidden />
           <span>This is the <b>extended</b> datapath: {profile.whatsNew.length} pieces of hardware are added to the base processor.</span>
           <button className="link" onClick={onHelp}>See what's new</button>
         </div>

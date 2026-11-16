@@ -156,48 +156,48 @@ export default function Adder({ onHome }: Props) {
           </div>
 
           {/* ---------- design + numbers */}
-          <section className="card ad-design">
-            <div className="ad-grid">
-              <label className="ad-field">
+          <section className="card cla-design">
+            <div className="cla-grid">
+              <label className="cla-field">
                 <span className="lf-l">Width N</span>
-                <span className="ad-num">
+                <span className="cla-num">
                   <input type="number" min={1} max={MAX_N} value={n} onChange={e => setN(Number(e.target.value))} aria-label="Width N in bits" />
                   <input type="range" min={1} max={MAX_N} value={n} onChange={e => setN(Number(e.target.value))} aria-label="Width N slider" />
                 </span>
               </label>
-              <label className="ad-field">
+              <label className="cla-field">
                 <span className="lf-l">Block size k</span>
-                <span className="ad-num">
+                <span className="cla-num">
                   <input type="number" min={1} max={n} value={Math.min(k, n)} onChange={e => setK(Number(e.target.value))} aria-label="Block size k in bits" />
                   <input type="range" min={1} max={n} value={Math.min(k, n)} onChange={e => setK(Number(e.target.value))} aria-label="Block size k slider" />
                 </span>
               </label>
-              <div className="ad-field">
+              <div className="cla-field">
                 <span className="lf-l">Shorter block goes at</span>
                 <div className="seg" role="group" aria-label="Where the shorter block goes">
                   <button disabled={rem === 0} className={shortAt === 'msb' ? 'is-on' : ''} aria-pressed={shortAt === 'msb'} onClick={() => setShortAt('msb')}>MSB end</button>
                   <button disabled={rem === 0} className={shortAt === 'lsb' ? 'is-on' : ''} aria-pressed={shortAt === 'lsb'} onClick={() => setShortAt('lsb')}>LSB end</button>
                 </div>
               </div>
-              <div className="ad-part" aria-live="polite">
+              <div className="cla-part" aria-live="polite">
                 <b>{partText}</b>
                 {rem !== 0 && <span className="dim"> · the {rem}-bit block is block {shortAt === 'msb' ? full : 0} (bits {shortAt === 'msb' ? `${n - 1}:${n - rem}` : `${rem - 1}:0`})</span>}
                 {rem === 0 && blocks.length === 1 && <span className="dim"> · one block is just a ripple-carry adder</span>}
               </div>
             </div>
 
-            <div className="ad-nums">
-              <label className="ad-op">
+            <div className="cla-nums">
+              <label className="cla-op">
                 <span className="lf-l">A</span>
                 <input className={a === null ? 'is-bad' : ''} value={aStr} onChange={e => setA(e.target.value)} spellCheck={false} aria-invalid={a === null} aria-label="Operand A" />
               </label>
-              <span className="ad-plus" aria-hidden>+</span>
-              <label className="ad-op">
+              <span className="cla-plus" aria-hidden>+</span>
+              <label className="cla-op">
                 <span className="lf-l">B</span>
                 <input className={b === null ? 'is-bad' : ''} value={bStr} onChange={e => setB(e.target.value)} spellCheck={false} aria-invalid={b === null} aria-label="Operand B" />
               </label>
-              <span className="ad-plus" aria-hidden>+</span>
-              <div className="ad-field">
+              <span className="cla-plus" aria-hidden>+</span>
+              <div className="cla-field">
                 <span className="lf-l">Cin</span>
                 <div className="seg" role="group" aria-label="Carry in">
                   <button className={cin === 0 ? 'is-on' : ''} aria-pressed={cin === 0} onClick={() => setCin(0)}>0</button>
@@ -206,19 +206,19 @@ export default function Adder({ onHome }: Props) {
               </div>
               <ExampleMenu items={examples} onPick={i => examples[i].run()} label="Try an example" />
             </div>
-            {(a === null || b === null) && <div className="lf-err ad-err">Enter a number that fits in {n} bits: decimal (negative numbers use two's complement), 0x hex or 0b binary. The diagram uses 0 until then.</div>}
-            <div className="ad-result">
+            {(a === null || b === null) && <div className="lf-err cla-err">Enter a number that fits in {n} bits: decimal (negative numbers use two's complement), 0x hex or 0b binary. The diagram uses 0 until then.</div>}
+            <div className="cla-result">
               <code>{hexOf(a ?? 0n, n)} + {hexOf(b ?? 0n, n)} + {cin}</code>
               <span aria-hidden>=</span>
-              <code className="ad-sum">{hexOf(r.sum, n)}</code>
+              <code className="cla-sum">{hexOf(r.sum, n)}</code>
               <span>C<sub>out</sub> = <b>{r.cout}</b></span>
-              <span className={okSum ? 'ad-ok' : 'ad-bad'}>{okSum ? '✓ matches A + B + Cin' : '✕ does not match'}</span>
-              <span className="dim ad-dec">{(a ?? 0n).toString()} + {(b ?? 0n).toString()} + {cin} = {expected.toString()}</span>
+              <span className={okSum ? 'cla-ok' : 'cla-bad'}>{okSum ? '✓ matches A + B + Cin' : '✕ does not match'}</span>
+              <span className="dim cla-dec">{(a ?? 0n).toString()} + {(b ?? 0n).toString()} + {cin} = {expected.toString()}</span>
             </div>
           </section>
 
           <Fold title="Gate delays" summary={<span className="fold-code">2-input gate {sl(tG)} ps · full adder {sl(tF)} ps{tG === 100 && tF === 300 ? ' (as in Example 5.1)' : ''}</span>}>
-            <div className="ad-delays">
+            <div className="cla-delays">
               <label className="lf"><span className="lf-l">AND / OR gate, t<sub>gate</sub> (ps)</span><input type="number" min={1} value={tGate} onChange={e => setTGate(Math.max(1, Number(e.target.value)))} /></label>
               <label className="lf"><span className="lf-l">Full adder, t<sub>FA</sub> (ps)</span><input type="number" min={1} value={tFA} onChange={e => setTFA(Math.max(1, Number(e.target.value)))} /></label>
               <button className="btn btn--ghost btn--sm" onClick={() => { setTGate(100); setTFA(300) }} disabled={tGate === 100 && tFA === 300}>Use the textbook values</button>
@@ -226,12 +226,12 @@ export default function Adder({ onHome }: Props) {
           </Fold>
 
           {/* ---------- circuit */}
-          <section className="card ad-circuit">
+          <section className="card cla-circuit">
             <div className="card-head">
               <h2>{view === 'whole' ? `Whole adder · ${n} bits` : `Block ${sel} · bits ${blocks[sel].hi}:${blocks[sel].lo}`}</h2>
               <div className="ex-row">
                 {view === 'block' && (
-                  <span className="ad-bpick">
+                  <span className="cla-bpick">
                     <button className="icon-btn icon-btn--nav" onClick={() => setBlockSel(Math.min(blocks.length - 1, sel + 1))} disabled={sel >= blocks.length - 1} aria-label="More significant block">←</button>
                     <select value={sel} onChange={e => setBlockSel(Number(e.target.value))} aria-label="Block">
                       {blocks.map(bb => <option key={bb.index} value={bb.index}>Block {bb.index} · bits {bb.hi}:{bb.lo}</option>)}
@@ -244,7 +244,7 @@ export default function Adder({ onHome }: Props) {
               </div>
             </div>
 
-            <div className="ad-scroll">
+            <div className="cla-scroll">
               {view === 'whole'
                 ? <Overview r={r} time={now} showCrit={crit} showTimes={times} onOpen={openBlock} />
                 : blocks[sel].size > MAX_DETAIL
@@ -252,25 +252,25 @@ export default function Adder({ onHome }: Props) {
                   : <BlockView r={r} block={sel} time={now} showCrit={crit} showTimes={times} />}
             </div>
 
-            <div className="ad-legend">
+            <div className="cla-legend">
               <span><i className="lg lg--active" />settled at 1</span>
-              <span><i className="lg lg--done ad-lg0" />settled at 0</span>
+              <span><i className="lg lg--done cla-lg0" />settled at 0</span>
               <span><i className="lg lg--idle" />not settled yet</span>
-              {crit && <span><i className="lg ad-lgcrit" />critical path</span>}
+              {crit && <span><i className="lg cla-lgcrit" />critical path</span>}
               <span className="legend-hint">{view === 'whole' ? 'Click a block to see its gates' : 'Hover a gate for its value and arrival time'}</span>
             </div>
 
-            <div className="ad-timeline">
+            <div className="cla-timeline">
               <button className="btn btn--primary btn--sm" onClick={togglePlay} aria-keyshortcuts="Space">{playing ? '❚❚ Pause' : time !== null && time < r.delay ? '▶ Resume' : '▶ Play the carries'}</button>
               <input type="range" min={0} max={r.delay} step={Math.max(1, Math.round(tG / 10))} value={now} onChange={e => { setPlaying(false); const v = Number(e.target.value); setTime(v >= r.delay ? null : v) }} aria-label="Time" aria-valuetext={`${now} picoseconds`} />
-              <span className="ad-t"><b>t = {sl(now)} ps</b> <span className="dim">of {sl(r.delay)} ps</span></span>
+              <span className="cla-t"><b>t = {sl(now)} ps</b> <span className="dim">of {sl(r.delay)} ps</span></span>
             </div>
           </section>
 
           {/* ---------- timing */}
-          <section className="card ad-timing">
+          <section className="card cla-timing">
             <div className="card-head"><h2>How fast is it?</h2></div>
-            <div className="ad-tiles">
+            <div className="cla-tiles">
               <div className="tile">
                 <div className="tile-l">Ripple-carry adder</div>
                 <div className="tile-v">{sl(ripple)} ps</div>
@@ -288,11 +288,11 @@ export default function Adder({ onHome }: Props) {
               </div>
             </div>
 
-            <div className="ad-cols">
+            <div className="cla-cols">
               <div>
-                <h3 className="ad-h3">The textbook's equation</h3>
+                <h3 className="cla-h3">The textbook's equation</h3>
                 {est.applies ? (
-                  <div className="eq ad-eq">
+                  <div className="eq cla-eq">
                     {est.uniform
                       ? <div>t<sub>CLA</sub> = t<sub>pg</sub> + t<sub>pg_block</sub> + (N/k − 1) t<sub>AND_OR</sub> + k t<sub>FA</sub></div>
                       : <div>t<sub>CLA</sub> = max over blocks j of [ t<sub>pg</sub> + t<sub>pg_block</sub> + (stages to j) · t<sub>AND_OR</sub> + k<sub>j</sub> t<sub>FA</sub> ]</div>}
@@ -318,24 +318,24 @@ export default function Adder({ onHome }: Props) {
                   <div className="note note--key">With the short block at the LSB end, block 0's G is ready early, so the carry has to wait for <b>block {endTerm.from}'s</b> longer G chain. The AND/OR stages before that are hidden and not counted.</div>
                 )}
                 {est.total < r.delay && (
-                  <p className="card-p ad-why">The adder takes {sl(r.delay - est.total)} ps <b>longer</b> than the equation here. The full adders are fast compared with the gates, so the final C<sub>out</sub> (one more AND/OR stage) finishes after the last sum bit, and Eq. 5.6 counts only the sum bits.</p>
+                  <p className="card-p cla-why">The adder takes {sl(r.delay - est.total)} ps <b>longer</b> than the equation here. The full adders are fast compared with the gates, so the final C<sub>out</sub> (one more AND/OR stage) finishes after the last sum bit, and Eq. 5.6 counts only the sum bits.</p>
                 )}
 
-                <h3 className="ad-h3">The critical path</h3>
-                <ol className="ad-path">
+                <h3 className="cla-h3">The critical path</h3>
+                <ol className="cla-path">
                   {path.map((p, i) => (
                     <li key={i}>
-                      <span className="ad-path-t">{p.title}</span>
-                      <span className="ad-path-d">{p.detail}</span>
-                      <span className="ad-path-ps">+{sl(p.to - p.from)} ps <span className="dim">→ {sl(p.to)}</span></span>
+                      <span className="cla-path-t">{p.title}</span>
+                      <span className="cla-path-d">{p.detail}</span>
+                      <span className="cla-path-ps">+{sl(p.to - p.from)} ps <span className="dim">→ {sl(p.to)}</span></span>
                     </li>
                   ))}
                 </ol>
               </div>
               <div>
-                <h3 className="ad-h3">Delay for every block size, N = {n}</h3>
+                <h3 className="cla-h3">Delay for every block size, N = {n}</h3>
                 <DelayChart points={curve} ripple={ripple} current={Math.min(k, n)} onPick={kk => setK(kk)} />
-                <p className="card-p ad-why">Small blocks make the carry pass through many AND/OR stages; large blocks make the last ripple long. k = N is a single block — a ripple-carry adder.</p>
+                <p className="card-p cla-why">Small blocks make the carry pass through many AND/OR stages; large blocks make the last ripple long. k = N is a single block — a ripple-carry adder.</p>
               </div>
             </div>
           </section>

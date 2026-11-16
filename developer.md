@@ -1113,6 +1113,11 @@ each screen focused without removing anything. Each principle maps to concrete c
 
 ## 13. Styling and theming
 
+**Class names and ad blockers.** Ad blockers hide elements whose class looks like an advert, for example
+anything starting with `ad-`, `ads` or `banner`, or containing `sponsor`, `promo` or `advert`. Never use such
+names: the adder page once used an `ad-` prefix and its whole diagram vanished for visitors with an ad
+blocker. The adder's classes use `cla-`, and the one-line information bar is `.infobar`.
+
 The app has one light colour scheme. All colours are CSS custom properties on `:root`. Main tokens:
 
 | Token | Use |
