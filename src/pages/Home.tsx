@@ -109,6 +109,10 @@ const READY: Tool[] = [
     desc: 'Watch one instruction take 3 to 5 clock cycles: the control FSM steps through Fetch, Decode and the rest, with one memory and one ALU.',
   },
   {
+    id: 'pipelined', title: 'Pipelined Processor', chapter: 'Ch. 7', icon: ICONS.pipeline, route: 'pipelined',
+    desc: 'Five instructions in flight at once. Watch forwarding, load stalls and branch flushes happen, cycle by cycle.',
+  },
+  {
     id: 'assembler', title: 'RISC-V Assembler', chapter: 'Ch. 6', icon: ICONS.assembler, route: 'assembler',
     desc: 'Full programs with .data, labels and system calls. Step through them and inspect registers, memory and the stack.',
   },
@@ -127,7 +131,6 @@ const READY: Tool[] = [
 ]
 
 const SOON: Tool[] = [
-  { id: 'pipeline', title: 'Pipelined Processor', chapter: 'Ch. 7', icon: ICONS.pipeline, desc: 'Five instructions in flight, with forwarding, stalls and flushes.' },
 ]
 
 function ToolCard({ tool, navigate }: { tool: Tool; navigate: (r: Route) => void }) {
@@ -200,7 +203,7 @@ export default function Home({ navigate }: Props) {
           </div>
         </section>
 
-        <section className="tool-section soon" aria-labelledby="sec-soon">
+        {SOON.length > 0 && <section className="tool-section soon" aria-labelledby="sec-soon">
           <div className="ts-head">
             <h2 id="sec-soon">Coming next</h2>
           </div>
@@ -215,7 +218,7 @@ export default function Home({ navigate }: Props) {
               </li>
             ))}
           </ul>
-        </section>
+        </section>}
 
         <footer className="home-foot">
           <p>Built for learning. Encodings, control signals and datapaths follow the conventions of Harris &amp; Harris (2021).</p>

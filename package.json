@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types tests/logic.test.ts && node --experimental-strip-types tests/ext.test.ts && node --experimental-strip-types tests/asm.test.ts && node --experimental-strip-types tests/translate.test.ts && node --experimental-strip-types tests/cla.test.ts && node --experimental-strip-types tests/multicycle.test.ts && node --experimental-strip-types tests/builder.test.ts && node --experimental-strip-types tests/fuzz.test.ts",
+    "test": "node --experimental-strip-types tests/logic.test.ts && node --experimental-strip-types tests/ext.test.ts && node --experimental-strip-types tests/asm.test.ts && node --experimental-strip-types tests/translate.test.ts && node --experimental-strip-types tests/cla.test.ts && node --experimental-strip-types tests/multicycle.test.ts && node --experimental-strip-types tests/pipeline.test.ts && node --experimental-strip-types tests/builder.test.ts && node --experimental-strip-types tests/fuzz.test.ts",
     "test:rars:fetch": "node tests/rars/fetch-tests.mjs",
     "test:rars": "node --experimental-strip-types tests/rars/run.ts",
     "test:ui": "node --experimental-strip-types tests/e2e/ui-stress.mts",

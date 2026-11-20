@@ -19,6 +19,7 @@ For what the tools do from a student's point of view, see [README.md](README.md)
     - [10c. The carry-lookahead adder](#10c-the-carry-lookahead-adder)
     - [10d. The multicycle processor](#10d-the-multicycle-processor)
     - [10e. The datapath builder](#10e-the-datapath-builder)
+    - [10f. The pipelined processor](#10f-the-pipelined-processor)
 11. [Testing](#testing)
 12. [Interface design (HCI)](#12-interface-design-hci)
 13. [Styling and theming](#13-styling-and-theming)
@@ -126,6 +127,7 @@ visualizer/
 │  │  ├─ Translator.tsx         machine code translator (both directions)
 │  │  ├─ Adder.tsx              carry-lookahead adder builder
 │  │  ├─ Multicycle.tsx         multicycle processor (Write → Encode → Run)
+│  │  ├─ Pipelined.tsx          pipelined processor (Write → Encode → Run)
 │  │  └─ DatapathBuilder.tsx    datapath builder (Datapath / Control unit / Run tabs)
 │  ├─ lib/
 │  │  ├─ riscv.ts               processor-page assembler: BASE_ISA / EXT_ISA / MC_ISA,
@@ -136,6 +138,7 @@ visualizer/
 │  │  ├─ profiles.ts            BASE_PROFILE, EXT_PROFILE and MC_PROFILE (an IsaProfile)
 │  │  ├─ multicycle.ts          multicycle model: FSM table, cycle(), clock edge, Table 7.7 timing
 │  │  ├─ datapathMc.ts          multicycle diagram: wires, junctions, per-state flows
+│  │  ├─ pipeline.ts            pipelined model: pipeline registers, Hazard Unit, Eq. 7.5 timing
 │  │  ├─ builder.ts             datapath builder: parts, ports, the book design, editing
 │  │  │                         rules, control tables, cycle simulator, parsing
 │  │  ├─ datapath.ts            base diagram: wires, junctions, used-wire sets, badges
@@ -159,6 +162,7 @@ visualizer/
 │     ├─ translator/            Anatomy.tsx (step-by-step encode / decode)
 │     ├─ adder/                 Overview, BlockView, DelayChart, gates (SVG drawing)
 │     ├─ mc/                    McRun, McDatapath, McFsm, mcSteps (multicycle Run page)
+│     ├─ pipe/                  PipeRun, PipeDatapath, PipeDiagram, pipeSteps (pipelined Run page)
 │     └─ builder/               BuilderCanvas (drag-and-drop SVG), ControlTables
 └─ tests/
    ├─ logic.test.ts             base assembler + processor
@@ -167,6 +171,7 @@ visualizer/
    ├─ translate.test.ts         translator + round-trip property
    ├─ cla.test.ts               carry-lookahead adder: sums, timing = Eq. 5.6
    ├─ multicycle.test.ts        multicycle FSM, cycle counts, differential vs single-cycle
+   ├─ pipeline.test.ts          book hazard scenarios, timing, differential vs single-cycle
    ├─ builder.test.ts           datapath builder: book design vs single-cycle, editing rules, bne
    ├─ fuzz.test.ts              randomized differential tests
    ├─ rars/fetch-tests.mjs      downloads RARS's test programs
@@ -190,6 +195,7 @@ visualizer/
 | `#/translator` | `Translator` |
 | `#/adder` | `Adder` |
 | `#/multicycle` | `Multicycle` |
+| `#/pipelined` | `Pipelined` |
 | `#/builder` | `DatapathBuilder` |
 
 `SingleCycle` is mounted with `key={route}`, so switching processors gives a fresh component with that
@@ -210,6 +216,7 @@ re-render.
 | `riscv-visualizer-ext-v1` | extended processor: the same |
 | `comparch-asm-v1` | assembler: source, layout, input, number format |
 | `comparch-translator-v1` | translator: direction, both inputs, base address, register style, pseudo toggle |
+| `comparch-pipelined-v1` | pipelined processor: source, starting registers and memory |
 | `comparch-multicycle-v1` | multicycle processor: source, starting registers and memory |
 | `comparch-adder-v1` | adder: N, k, short-block position, gate delays, A, B, Cin, critical-path and arrival-time toggles |
 | `comparch-builder-v1` | datapath builder: the design (parts, wires, control signals, both decoder tables), machine code and starting values |
@@ -861,6 +868,54 @@ one undo snapshot.
 
 ---
 
+## 10f. The pipelined processor
+
+`pages/Pipelined.tsx`, `components/pipe/` (`PipeRun`, `PipeDatapath`, `PipeDiagram`, `pipeSteps`),
+`lib/pipeline.ts`. It reuses the Write and Encode stages with `PIPE_PROFILE` (the base instruction set).
+
+**Model (`pipeline.ts`).** `PipeMachine` = PC, registers, data memory, the four pipeline registers
+(`d`, `e`, `m`, `w`, named after the stage they feed, as in the book) and a fetch counter. Each register
+carries a `tag` (sequence number, PC, word, in-program) so the page knows which instruction is where;
+`null` is a bubble. `pipeCycle(s, prog)` evaluates one cycle in this order:
+
+1. **Writeback**: ResultW; the register file is written now (first half of the cycle).
+2. **Decode**: control from `controlOf(InstrD)` (the single-cycle decoders; instruction 0 gives all
+   zeros, which is what a cleared register decodes to), register reads *after* the write, ImmExtD.
+3. **Execute**: ForwardAE/BE choose RD1E / ResultW / ALUResultM; ALU; PCTargetE; PCSrcE = BranchE·ZeroE + JumpE.
+4. **Memory**: ReadDataM; a store is applied at the edge.
+5. **Fetch**: InstrF (0 past the end of the program); PCF' = PCSrcE ? PCTargetE : PCPlus4F.
+6. **Hazard Unit**: lwStall = ResultSrcE₀ · (Rs1D = RdE + Rs2D = RdE); StallF = StallD = lwStall;
+   FlushD = PCSrcE; FlushE = lwStall + PCSrcE. The comparisons use the raw instruction fields, exactly as
+   in the book, so an instruction whose immediate bits happen to match RdE can stall needlessly.
+7. **Clock edge**: PC (unless StallF), IF/ID (cleared by FlushD, held by StallD), ID/EX (cleared by
+   FlushE), EX/MEM, MEM/WB; the flushed tags and the retiring tag are recorded.
+
+The run is over when the PC has left the program and no program instruction is in a pipeline register
+(`pipeDone`). `statsOf` counts cycles, retired instructions, stalls, flushed instructions, taken
+branches and forwards. `STAGE_TIMES` / `TC_PIPE` hold Equation 7.5 with Table 7.7 (Execute = 350 ps);
+`CPI_BOOK` (1.25) and `CPI_SLIDES` (1.23) the two versions of the CPI example.
+
+**Run page (`PipeRun`).** State = the list of machines, the list of cycles, and the position on screen;
+the cycle for the last machine is computed as soon as it exists, so Back / Next / clicking the diagram
+are lookups. *Run to the end* extends the lists in place and pauses after 2,000 cycles (for loops that
+never end).
+
+**Drawing (`PipeDatapath`).** A 1300 × 700 view box laid out like Figure 7.61, pipeline registers at
+x = 268 / 598 / 898 / 1098, the control band along the top, the Hazard Unit along the bottom with its six
+outputs drawn to their targets. Every wire belongs to a stage and is drawn in that stage's instruction
+colour (`--i0` … `--i4`, by sequence number mod 5) when it is used; feedback wires (ResultW, ALUResultM,
+PCTargetE, RdW, RegWriteW) take the colour of the stage they come from.
+
+**Diagram (`PipeDiagram`).** Rows = program instructions in fetch order, columns = the last 24 cycles up
+to the one on screen; cells show the stage letter, hatched when stalled, ✕ when flushed, with ←M / ←W
+when an operand was forwarded.
+
+**Explanations (`pipeSteps.tsx`).** `explain()` builds one item per stage, the Hazard Unit decisions
+with their equations and values (noting when a stall was only caused by matching bit fields), and the
+clock-edge effects.
+
+---
+
 ## Testing
 
 All automatic tests are plain Node scripts using `node:assert` and Node's built-in TypeScript type
@@ -963,6 +1018,21 @@ flowchart LR
   circuit is slower than the equation only when the final Cout is the last output.
 - Gate count for 32 / 4 (152 lookahead gates, 312 total) and operand parsing.
 
+### `pipeline.test.ts` — the pipelined processor
+
+- **The book's scenarios, cycle by cycle:** Figure 7.48 (6 instructions in 10 cycles, no hazards);
+  Figure 7.54 (ForwardAE = 10 in cycle 4, ForwardBE = 01 in cycle 5, s8 written and read in cycle 5);
+  Figures 7.56–7.57 (lwStall in cycle 3 with StallF, StallD and FlushE; a bubble in Execute in cycle 4;
+  forwarding from Writeback in cycle 5; 9 cycles); Figure 7.59 (beq taken in cycle 3, the next two
+  instructions flushed, the target fetched in cycle 4). jal writes PC + 4 and flushes two.
+- lwStall compares the raw fields; instruction 0 (a cleared register) decodes to all-zero controls.
+- Equation 7.5 terms 290 / 300 / 350 / 290 / 260 ps, T<sub>c</sub> = 350 ps, CPI 1.25 (book) and 1.23 (slides), 44 s.
+- **Differential:** 800 random programs over only 8 registers (so dependencies are everywhere) with
+  loads, stores, forward branches and jumps give the same registers, data memory and instruction count
+  as the single-cycle model, and the cycle count is exactly instructions + 4 + load stalls + 2 per
+  taken branch or jump that lands inside the program.
+- The base example programs give the same registers.
+
 ### `multicycle.test.ts` — the multicycle processor
 
 - Every state's ten outputs match Figure 7.45 (unlisted enables 0, unlisted selects don't care); states
@@ -1057,7 +1127,7 @@ reports which sub-test broke.
 
 | Test | Result |
 |---|---|
-| `logic`, `ext`, `asm`, `translate`, `cla`, `multicycle`, `builder` | all pass (translator: 6,000 round-trip programs; adder: 3,000 additions, 4,160 timed designs; multicycle: 600 random programs, 7,175 instructions, 28,692 cycles, all matching single-cycle; datapath builder: 500 random programs, 5,960 instructions, matching single-cycle) |
+| `logic`, `ext`, `asm`, `translate`, `cla`, `multicycle`, `pipeline`, `builder` | all pass (translator: 6,000 round-trip programs; adder: 3,000 additions, 4,160 timed designs; multicycle: 600 random programs, 7,175 instructions, 28,692 cycles, all matching single-cycle; pipelined: 800 random programs, 10,536 instructions, 15,659 cycles, all matching single-cycle with exact cycle counts; datapath builder: 500 random programs, 5,960 instructions, matching single-cycle) |
 | `fuzz`, default | 25,000 encodings · ~10,500 decoded words · ~17,300 simulator steps · ~46,700 base cycles · ~66,800 extended cycles — all agree |
 | `fuzz`, `FUZZ_SCALE=5`, seeds 1–4 | 500,000 encodings · ~211,000 decoded words · ~350,000 simulator steps · ~2.35 million datapath cycles — all agree |
 | RARS programs | **36 / 38** — all 29 riscv-tests integer programs (add … xori, mul/div/rem families, shifts, slt family, lui), `jalr`, `loop`, `memory`, `success`, `selfmod`, `unicode`, `unicode_fail`. Not passing: `csr.s`, `exception.s` (CSRs and traps are not implemented); the runner lists them as skipped. |

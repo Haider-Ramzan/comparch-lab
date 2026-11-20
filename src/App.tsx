@@ -6,10 +6,11 @@ const Assembler = lazy(() => import('./pages/Assembler.tsx'))
 const Translator = lazy(() => import('./pages/Translator.tsx'))
 const Adder = lazy(() => import('./pages/Adder.tsx'))
 const Multicycle = lazy(() => import('./pages/Multicycle.tsx'))
+const Pipelined = lazy(() => import('./pages/Pipelined.tsx'))
 const DatapathBuilder = lazy(() => import('./pages/DatapathBuilder.tsx'))
 
 /** Routes are kept in the URL hash so the app works as a plain static site. */
-export type Route = 'home' | 'single-cycle' | 'single-cycle-extended' | 'multicycle' | 'assembler' | 'translator' | 'adder' | 'builder'
+export type Route = 'home' | 'single-cycle' | 'single-cycle-extended' | 'multicycle' | 'pipelined' | 'assembler' | 'translator' | 'adder' | 'builder'
 
 const ROUTES: Record<string, Route> = {
   '': 'home',
@@ -17,6 +18,7 @@ const ROUTES: Record<string, Route> = {
   '#/single-cycle': 'single-cycle',
   '#/single-cycle-extended': 'single-cycle-extended',
   '#/multicycle': 'multicycle',
+  '#/pipelined': 'pipelined',
   '#/assembler': 'assembler',
   '#/translator': 'translator',
   '#/adder': 'adder',
@@ -28,6 +30,7 @@ const TITLES: Record<Route, string> = {
   'single-cycle': 'Single-Cycle Processor — CompArch Lab',
   'single-cycle-extended': 'Extended Single-Cycle Processor — CompArch Lab',
   multicycle: 'Multicycle Processor — CompArch Lab',
+  pipelined: 'Pipelined Processor — CompArch Lab',
   assembler: 'RISC-V Assembler & Simulator — CompArch Lab',
   translator: 'Machine Code Translator — CompArch Lab',
   adder: 'Carry-Lookahead Adder — CompArch Lab',
@@ -73,6 +76,7 @@ function Page({ route, navigate }: { route: Route; navigate: (r: Route) => void 
     return <SingleCycle key={route} profile={profile} onHome={home} />
   }
   if (route === 'multicycle') return <Multicycle onHome={home} />
+  if (route === 'pipelined') return <Pipelined onHome={home} />
   if (route === 'builder') return <DatapathBuilder onHome={home} />
   if (route === 'adder') return <Adder onHome={home} />
   if (route === 'translator') return <Translator onHome={home} />

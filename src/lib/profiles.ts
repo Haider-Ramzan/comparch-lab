@@ -3,7 +3,7 @@
 import type { Isa } from './riscv.ts'
 import { BASE_ISA, EXT_ISA, MC_ISA } from './riscv.ts'
 import type { Example } from './examples.ts'
-import { EXAMPLES, EXT_EXAMPLES, MC_EXAMPLES } from './examples.ts'
+import { EXAMPLES, EXT_EXAMPLES, MC_EXAMPLES, PIPE_EXAMPLES } from './examples.ts'
 import type { Machine } from './machine.ts'
 import { evaluate } from './cpu.ts'
 import { evaluateExt } from './cpuExt.ts'
@@ -16,7 +16,7 @@ import { buildStepsExt } from '../components/stepsExt.tsx'
 
 /** What the Write page and the help drawer need: the instruction set and how to talk about it. */
 export interface IsaProfile {
-  id: 'base' | 'extended' | 'multicycle'
+  id: 'base' | 'extended' | 'multicycle' | 'pipelined'
   title: string
   storeKey: string
   isa: Isa
@@ -103,5 +103,22 @@ export const MC_PROFILE: IsaProfile = {
     { title: 'Non-architectural registers', detail: 'IR, OldPC, A, WriteData, ALUOut and Data hold results from one cycle to the next. IR and OldPC load only when IRWrite = 1; the others load on every clock edge.' },
     { title: 'An FSM instead of a decoder', detail: 'The Main FSM (a Moore machine) gives different control signals on each cycle. The ALU Decoder is unchanged; a small Instruction Decoder makes ImmSrc from the opcode.' },
     { title: 'Write enables', detail: 'PCWrite = PCUpdate OR (Branch AND Zero) decides when the PC changes. IRWrite, RegWrite and MemWrite are asserted only in the states that need them.' },
+  ],
+}
+
+export const PIPE_PROFILE: IsaProfile = {
+  id: 'pipelined',
+  title: 'Pipelined Processor',
+  storeKey: 'comparch-pipelined-v1',
+  isa: BASE_ISA,
+  examples: PIPE_EXAMPLES,
+  banner: 'The book\'s pipelined processor (section 7.5, Figure 7.61) runs the same 13 instructions as the base single-cycle processor — up to five at once, one per stage, with a Hazard Unit for forwarding, stalls and flushes.',
+  newTitle: 'How it differs from single-cycle',
+  notSupported: BASE_PROFILE.notSupported,
+  whatsNew: [
+    { title: 'Five stages, four pipeline registers', detail: 'Fetch, Decode, Execute, Memory and Writeback each take one cycle. Registers between them (IF/ID, ID/EX, EX/MEM, MEM/WB) hold each instruction\'s values; signals get the suffix F, D, E, M or W.' },
+    { title: 'Control travels with the instruction', detail: 'The control unit is the single-cycle one, in Decode. Its signals are pipelined along and drop off where they are used (RegWrite and ResultSrc go all the way to Writeback).' },
+    { title: 'Register file: write first, read second', detail: 'It is written on the falling clock edge (first half of the cycle) and read in the second half, so a result written in Writeback can be read in Decode in the same cycle. Rd travels with the instruction so the right register is written.' },
+    { title: 'Hazard Unit', detail: 'Forwarding muxes in front of the ALU take a result from the Memory or Writeback stage. A load followed by an instruction that uses it stalls one cycle. A taken branch or a jal, decided in Execute, flushes the two instructions behind it.' },
   ],
 }

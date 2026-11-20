@@ -71,6 +71,11 @@
       "source": "/builder",
       "destination": "/#/builder",
       "permanent": false
+    },
+    {
+      "source": "/pipelined",
+      "destination": "/#/pipelined",
+      "permanent": false
     }
   ]
 }

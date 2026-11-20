@@ -13,7 +13,7 @@ one step at a time, with every value explained.
 | 01 | **Single-Cycle Processor — Base** · the textbook datapath | ✅ Available |
 | 02 | **Single-Cycle Processor — Extended** · adds lui, auipc, jalr, shifts and all branches | ✅ Available |
 | 03 | **Multicycle Processor** · the book's FSM-controlled processor, cycle by cycle | ✅ Available |
-| 04 | Pipelined Processor | Planned |
+| 04 | **Pipelined Processor** · five instructions in flight, with forwarding, stalls and flushes | ✅ Available |
 | 05 | **RISC-V Assembler & Simulator** · full RV32IM with memory, stack and system calls | ✅ Available |
 | 06 | **Machine Code Translator** · assembly ↔ machine code, every bit explained | ✅ Available |
 | 07 | **Carry-Lookahead Adder** · any width and block size, gate-level, timed | ✅ Available |
@@ -26,6 +26,8 @@ one step at a time, with every value explained.
 | Single-cycle processor | Multicycle processor |
 |---|---|
 | ![Single-cycle datapath during a load word, with the data memory step explained](docs/screenshots/single-cycle.png) | ![Multicycle datapath at the end of the Decode state, with the clock edge explained](docs/screenshots/multicycle.png) |
+| **Pipelined processor** | **Pipelined processor: pipeline diagram** |
+| ![Pipelined datapath in cycle 4, forwarding s8 from the Memory stage](docs/screenshots/pipelined.png) | ![Pipeline diagram of a loop with load stalls, forwarding and flushes](docs/screenshots/pipelined-diagram.png) |
 | **Datapath Builder** | **Datapath Builder: running machine code** |
 | ![Drag-and-drop datapath builder showing the textbook processor](docs/screenshots/datapath-builder.png) | ![Datapath builder running a program, with values on every wire](docs/screenshots/datapath-builder-run.png) |
 | **Carry-lookahead adder** | **RISC-V assembler & simulator** |
@@ -42,11 +44,12 @@ one step at a time, with every value explained.
 5. [Machine Code Translator](#4-machine-code-translator)
 6. [Carry-Lookahead Adder](#5-carry-lookahead-adder)
 7. [Multicycle Processor](#6-multicycle-processor)
-8. [Datapath Builder](#7-datapath-builder)
-9. [Concepts the tools teach (with diagrams)](#concepts-the-tools-teach)
-10. [Testing](#testing)
-11. [What is not supported](#what-is-not-supported)
-12. [Licence, credits and disclaimer](#licence-credits-and-disclaimer)
+8. [Pipelined Processor](#7-pipelined-processor)
+9. [Datapath Builder](#8-datapath-builder)
+10. [Concepts the tools teach (with diagrams)](#concepts-the-tools-teach)
+11. [Testing](#testing)
+12. [What is not supported](#what-is-not-supported)
+13. [Licence, credits and disclaimer](#licence-credits-and-disclaimer)
 
 For how the code works inside, see **[developer.md](developer.md)**.
 
@@ -489,7 +492,62 @@ the 200 ps memory step sets the clock, and every step pays t<sub>pcq</sub> + t<s
 the textbook program · a countdown loop · *one memory: code is data* (lw reads an instruction, sw
 writes it over the next one, which then runs) · arithmetic.
 
-## 7. Datapath Builder
+## 7. Pipelined Processor
+
+The book's pipelined processor (section 7.5, Figure 7.61; lecture slides 52–87). It runs the same 13
+instructions as the base single-cycle processor, but splits the datapath into five stages so that up to
+five instructions are in flight at once. Open it from the home page or at `#/pipelined`.
+
+```mermaid
+flowchart LR
+    F["Fetch<br/>instruction memory"] --> RD[IF/ID] --> D["Decode<br/>register file, control"] --> RE[ID/EX] --> E["Execute<br/>ALU, branch decision"] --> RM[EX/MEM] --> M["Memory<br/>data memory"] --> RW[MEM/WB] --> W["Writeback<br/>register file"]
+    H{{"Hazard Unit"}} -. "StallF, StallD, FlushD, FlushE" .-> RD
+    H -. "ForwardAE, ForwardBE" .-> E
+```
+
+### Slides or book?
+
+Both describe **the same hardware** (Figure 7.61) and the same Hazard Unit equations, so the tool follows
+them exactly. The only difference is the worked performance example: the book (Example 7.9) has 11%
+branches and 2% jumps and gets **CPI 1.25 → 44 s**; the slides count jumps as branches (13% branches)
+and get **CPI 1.23 → 43 s**. The help panel shows both.
+
+### The Hazard Unit (Figure 7.61, slide 80)
+
+| Signal | Equation | Effect |
+|---|---|---|
+| ForwardAE | 10 if Rs1E = RdM and RegWriteM (Rs1E ≠ 0); else 01 if Rs1E = RdW and RegWriteW (Rs1E ≠ 0); else 00 | SrcA takes ALUResultM, ResultW or the register file value |
+| ForwardBE | the same with Rs2E | the same for SrcB / WriteData |
+| lwStall | ResultSrcE₀ AND (Rs1D = RdE OR Rs2D = RdE) | a load in Execute is followed by an instruction that needs its result |
+| StallF, StallD | lwStall | the PC and IF/ID hold their values |
+| FlushD | PCSrcE | a taken branch or jal clears the instruction in Decode |
+| FlushE | lwStall OR PCSrcE | a bubble enters Execute |
+
+Branches and jumps are decided in Execute (PCSrcE = BranchE·ZeroE + JumpE); the processor predicts *not
+taken*, so a taken branch or a jal costs two cycles. The register file is written in the first half of
+a cycle and read in the second, so Writeback and Decode can share a register in the same cycle.
+
+### The Run page
+
+- **The datapath of Figure 7.61** with every instruction in its own colour. The header shows what each
+  stage holds; control signals travel along the top band with the instruction; forwarding paths, the
+  stall enables (EN = 0) and clears (CLR) light up when they are used.
+- **The pipeline diagram**, like Figures 7.48–7.59: one row per instruction, one column per cycle.
+  Stalled cycles are hatched, flushed instructions are struck through, and **←M** / **←W** marks an
+  operand forwarded from the Memory / Writeback stage. Click a cycle to go there.
+- **What happens this cycle**: one explanation per stage with the real values, every Hazard Unit
+  decision with its equation filled in, and what the clock edge does.
+- **So far**: cycles, CPI (with and without the 4 cycles to fill the pipeline), stalls, flushes and
+  forwards, and the same instructions timed on the single-cycle (750 ps), multicycle (375 ps) and
+  pipelined (350 ps, Equation 7.5) processors.
+
+**Examples:** no hazards (Figure 7.48) · forwarding (Figure 7.54) · nops instead of forwarding
+(Figure 7.53) · load stall (Figures 7.56–7.57) · taken branch and flush (Figure 7.59) · a loop with every
+hazard.
+
+---
+
+## 8. Datapath Builder
 
 Build your own single-cycle processor by drag and drop. Open it from the home page or at `#/builder`.
 It starts as the textbook's processor (Figure 7.12 with jal) with the book's control tables, and you
@@ -662,6 +720,7 @@ written separately, or RARS's own test programs.
 | `asm.test.ts` | full assembler and simulator: RARS/GNU encodings, pseudo-instructions, directives, little-endian data, all example programs under every layout, step-back, arithmetic edge cases | hand-written cases |
 | `translate.test.ts` | translator: word parsing, invalid-word explanations, pseudo-instruction recognition, labels, and a round trip — random words → rebuilt program → assembler → the same words | 6,000 round-trip programs |
 | `cla.test.ts` | carry-lookahead adder: partitions, gate-level sums against BigInt, every block's lookahead carry against its ripple carry, Example 5.1's numbers, and that the circuit's timing equals Eq. 5.6 with an AND + OR gate counted in every block | 3,000 additions · 4,160 timed designs · 2,000 with other delays |
+| `pipeline.test.ts` | pipelined processor: the book's hazard scenarios cycle by cycle (Figures 7.48, 7.54, 7.56–7.57, 7.59), jal, the raw-field stall, Equation 7.5 and Examples 7.9–7.10, and random hazard-heavy programs against the single-cycle model with an exact cycle count | 800 random programs |
 | `multicycle.test.ts` | multicycle processor: every FSM state's outputs against Figure 7.45, the next-state arcs, the lw walk-through cycle by cycle, beq taken / not taken, jal, Examples 7.7 and 7.8, and random programs against the single-cycle model | 600 random programs |
 | `builder.test.ts` | datapath builder: the starting design equals the single-cycle model on random programs and the base examples; necessary parts and their inputs are protected; width checks; replacing wires; removing parts and signals; adding bne with a new signal and gates; combinational loops; parsing machine code and starting values | 500 random programs |
 | `fuzz.test.ts` | randomized cross-checks (see below) | ~165,000 checks per run |
@@ -690,6 +749,7 @@ flowchart LR
 |---|---|
 | Hand-written suites | all pass |
 | Adder | 3,000 random additions (N 1–64, any k, both short-block positions) are exact; Example 5.1 gives 9.6 ns and 3.3 ns; on all 4,160 designs (every N ≤ 64, every k, both positions) the circuit's delay equals Eq. 5.6; the critical path always rises and adds up to the delay |
+| Pipelined | 800 random programs with many dependencies (10,536 instructions, 15,659 cycles: 259 load stalls, 1,863 instructions flushed, 1,857 operands forwarded) end with **the same registers and memory** as the single-cycle model, and every run takes exactly instructions + 4 + load stalls + 2 per taken branch or jump; 350 ps, CPI 1.25 and 44 s reproduce Examples 7.9 and 7.10 |
 | Multicycle | 600 random programs (7,175 instructions, 28,692 cycles) end with **the same registers, memory and PC** as the single-cycle model, and every instruction takes the book's cycle count (3 / 4 / 5); CPI 4.14, 375 ps and 155 s reproduce Examples 7.7 and 7.8 |
 | Datapath builder | the starting design gives **the same PC, registers and memory** as the single-cycle model after 500 random programs (≈6,000 instructions) and the base examples; a processor extended with `bne` (new control signal, three gates) runs a bne loop correctly |
 | Translator round trip | 6,000 random programs (both register styles, with and without pseudo-instructions) decode to text that reassembles to **exactly the same words** |
@@ -713,6 +773,7 @@ pattern (`addi x1, x0, 0xFFFFF800`), running code copied into `.data`, and UTF-8
 | Compressed instructions (C extension) | branch/jump offsets must be multiples of 4 |
 | Base processor: anything beyond its 13 instructions | by design — the page explains which hardware is missing |
 | Extended processor: byte/half-word loads and stores | its data memory is word-only |
+| Pipelined processor: anything beyond its 13 instructions | as in the book — Figure 7.61 has the single-cycle control unit and ALU |
 | Multicycle processor: anything beyond its 13 instructions | as in the book — Figure 7.45 has no states for them; the page explains why |
 
 ---
