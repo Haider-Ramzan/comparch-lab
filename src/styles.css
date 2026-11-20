@@ -1293,7 +1293,7 @@ input[type='range'] { min-height: 24px; }
 .pp-ctrls { justify-content: flex-start; }
 .pp-paused { margin: 0; }
 .pp-dp { padding: 8px 8px 10px; }
-.pipe-svg { display: block; width: 100%; height: auto; min-width: 900px; }
+.pipe-svg { display: block; width: 100%; height: auto; min-width: 900px; max-width: 1400px; margin: 0 auto; }
 .pp-dp { overflow-x: auto; }
 .pp-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 12.5px; color: var(--muted); padding: 6px 8px 0; }
 .pp-lg { display: inline-block; width: 22px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
@@ -1307,16 +1307,26 @@ input[type='range'] { min-height: 24px; }
 .pw--ctrl.is-on polyline { stroke-width: 1.6; }
 .pdot { fill: var(--wire-idle); }
 .pdot.is-on { fill: var(--ic); }
-.pval { font-family: var(--mono); font-size: 10px; font-weight: 700; fill: var(--ic); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.pval { font-family: var(--mono); font-size: 8.5px; font-weight: 700; fill: var(--ic); }
+.pname { font-family: var(--mono); font-size: 8px; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 2.5px; }
+.pcw polyline { fill: none; stroke: color-mix(in srgb, var(--ctrl) 40%, var(--panel)); stroke-width: 1.1; stroke-linejoin: round; }
+.pcw.is-on polyline { stroke: var(--ctrl); stroke-width: 1.8; }
+.psub { font-size: 6px; }
+.pctl-v.is-off { fill: var(--faint); font-weight: 400; }
+.pbubble { fill: var(--panel); stroke: var(--comp-stroke); stroke-width: 1; }
+.pclkg text { font-family: var(--mono); font-size: 7px; fill: var(--muted); }
+.pclkg polyline { fill: none; stroke: var(--comp-stroke); stroke-width: 1; }
+.preg-pin { font-size: 6px; }
+.phz.is-in polyline { stroke: var(--wire-idle); stroke-dasharray: none; stroke-width: 1; }
 .pbox rect, .pbox polygon, .pbox path { fill: var(--comp); stroke: var(--comp-stroke); stroke-width: 1.4; }
 .pbox.is-on rect, .pbox.is-on polygon, .pbox.is-on path { stroke: var(--ic); stroke-width: 2; fill: color-mix(in srgb, var(--ic) 6%, var(--comp)); }
-.ptitle { font-size: 11.5px; font-weight: 600; fill: var(--text); }
+.ptitle { font-size: 9.5px; font-weight: 700; fill: var(--text); }
 .ptitle--ctrl { fill: var(--ctrl); }
-.pport { font-family: var(--mono); font-size: 9px; fill: var(--muted); }
+.pport { font-family: var(--mono); font-size: 7.5px; fill: var(--muted); }
 .pplus { font-size: 20px; fill: var(--muted); }
 .pconst { font-family: var(--mono); font-size: 12px; font-weight: 700; fill: var(--muted); }
 .pclk { fill: none; stroke: var(--comp-stroke); stroke-width: 1.1; }
-.pctl { font-family: var(--mono); font-size: 8.5px; fill: var(--faint); }
+.pctl { font-family: var(--mono); font-size: 8px; fill: var(--ctrl); }
 .pctl-v { fill: var(--ctrl); font-weight: 700; }
 .pctl.is-hot { fill: var(--ctrl); font-weight: 700; font-size: 10px; }
 .preg rect { fill: var(--panel-2); stroke: var(--comp-stroke); stroke-width: 1.2; }
@@ -1330,7 +1340,7 @@ input[type='range'] { min-height: 24px; }
 .pchip-i { font-family: var(--mono); font-size: 11.5px; font-weight: 600; fill: var(--faint); }
 .pchip.is-on .pchip-i { fill: var(--text); }
 .phu rect { fill: var(--panel-2); stroke: var(--ctrl-done); stroke-width: 1.4; }
-.phu-t { font-size: 12px; font-weight: 700; fill: var(--ctrl); }
+.phu-t { font-size: 11px; font-weight: 700; fill: var(--ctrl); }
 .phu-in { font-family: var(--mono); font-size: 9.5px; fill: var(--muted); }
 .phz polyline { fill: none; stroke: var(--ctrl-done); stroke-width: 1.2; stroke-dasharray: 3 3; }
 .phz text { font-family: var(--mono); font-size: 9px; fill: var(--faint); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }

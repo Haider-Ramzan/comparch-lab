@@ -900,11 +900,15 @@ the cycle for the last machine is computed as soon as it exists, so Back / Next 
 are lookups. *Run to the end* extends the lists in place and pauses after 2,000 cycles (for loops that
 never end).
 
-**Drawing (`PipeDatapath`).** A 1300 × 700 view box laid out like Figure 7.61, pipeline registers at
-x = 268 / 598 / 898 / 1098, the control band along the top, the Hazard Unit along the bottom with its six
-outputs drawn to their targets. Every wire belongs to a stage and is drawn in that stage's instruction
-colour (`--i0` … `--i4`, by sequence number mod 5) when it is used; feedback wires (ResultW, ALUResultM,
-PCTargetE, RdW, RegWriteW) take the colour of the stage they come from.
+**Drawing (`PipeDatapath`).** Drawn after the course's figure (Figure 7.61 as it appears in the lecture
+slides), in a 1040 × 660 view box: pipeline registers at x = 195 / 498 / 745 / 900 with CLK, EN and CLR
+pins; the Control Unit as a tall box beside the register file with its signals (RegWrite … ALUSrc,
+ImmSrc) running right along the top; Extend below the register file; the Branch / Zero / Jump gates at
+the top with PCSrcE running back to the PC mux; signal names as in the figure (PCF, InstrD, RD1E,
+ExtImmD / ExtImmE, PCPlus4F … PCPlus4W, PCTargetE, ResultW, …) followed by their value; and the Hazard
+Unit along the bottom with every input and output as a vertical line. Data wires take the colour of the
+instruction in their stage (`--i0` … `--i4`, by sequence number mod 5) when used; control wires are blue,
+bold when their value is not 0; feedback wires take the colour of the stage they come from.
 
 **Diagram (`PipeDiagram`).** Rows = program instructions in fetch order, columns = the last 24 cycles up
 to the one on screen; cells show the stage letter, hatched when stalled, ✕ when flushed, with ←M / ←W

@@ -4,8 +4,13 @@ import { STAGE_TITLE } from '../../lib/pipeline.ts'
 import { compact } from '../../lib/format.ts'
 
 /**
- * The pipelined processor of Figure 7.61, with the instruction in each stage drawn in its own colour.
- * Coordinates are in a 1300 × 700 view box. Pipeline registers sit at x = 268 (D), 598 (E), 898 (M), 1098 (W).
+ * The pipelined processor with full hazard handling, drawn after the course's figure (Figure 7.61 as it
+ * appears in the lecture slides): Control Unit beside the register file, Extend below it, the Branch /
+ * Zero / Jump gates at the top with PCSrcE running back to the PC mux, and the Hazard Unit along the
+ * bottom with every input and output as a vertical line.
+ *
+ * Data wires take the colour of the instruction in their stage (when it uses them); control wires are blue.
+ * View box 1040 × 660. Pipeline registers: IF/ID x = 195, ID/EX 498, EX/MEM 745, MEM/WB 900.
  */
 
 type Pt = [number, number]
@@ -18,298 +23,351 @@ interface Props {
   label: (t: Tag) => string
 }
 
-const REG = { D: 268, E: 598, M: 898, W: 1098 } as const
-const REG_W = 14, REG_TOP = 78, REG_BOT = 592
+const REG = { D: 195, E: 498, M: 745, W: 900 } as const
+const RW = 15
+const bin = (v: number, n: number) => v.toString(2).padStart(n, '0')
+const poly = (p: Pt[]) => p.map(q => q.join(',')).join(' ')
 
 export function PipeDatapath({ s, c, label }: Props) {
   const st = c.stages
   const col = (k: StageName) => instrColor(st[k])
   const h = c.hazard
+  const e = s.e, m = s.m, w = s.w
 
-  // ---------- wire helper: coloured with the stage's instruction when `on`
-  const W = (pts: Pt[], stage: StageName, on = true, title?: string, ctrl = false) => {
+  // ---------- drawing helpers
+  /** A data wire, in the colour of its stage's instruction when `on`. */
+  const D = (pts: Pt[], stage: StageName, on = true, title?: string) => {
     const color = on ? col(stage) : null
     return (
-      <g className={`pw ${color ? 'is-on' : ''} ${ctrl ? 'pw--ctrl' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined}>
+      <g className={`pw ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined}>
         {title && <title>{title}</title>}
-        <polyline points={pts.map(p => p.join(',')).join(' ')} />
+        <polyline points={poly(pts)} />
       </g>
     )
   }
-  const Dot = ({ x, y, stage, on = true }: { x: number; y: number; stage: StageName; on?: boolean }) => {
-    const color = on ? col(stage) : null
-    return <circle className={`pdot ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined} cx={x} cy={y} r={3} />
-  }
-  const Val = ({ x, y, v, stage, anchor = 'start', on = true }: { x: number; y: number; v: number; stage: StageName; anchor?: 'start' | 'middle' | 'end'; on?: boolean }) => {
-    const color = on ? col(stage) : null
-    if (!color) return null
-    return <text className="pval" x={x} y={y} textAnchor={anchor} style={{ ['--ic' as string]: color }}>{compact(v >>> 0)}</text>
-  }
-  // hazard-unit signal wire: blue and labelled when asserted
-  const H = (pts: Pt[], name: string, v: number, lx: number, ly: number, anchor: 'start' | 'end' = 'start') => (
-    <g className={`phz ${v ? 'is-on' : ''}`}>
-      <title>{`${name} = ${v.toString(2).padStart(name.startsWith('Forward') ? 2 : 1, '0')}`}</title>
-      <polyline points={pts.map(p => p.join(',')).join(' ')} />
-      <text x={lx} y={ly} textAnchor={anchor}>{name} <tspan className="phz-v">{v.toString(2).padStart(name.startsWith('Forward') ? 2 : 1, '0')}</tspan></text>
+  /** A control wire: blue, bold when its stage holds an instruction and the value is not 0. */
+  const C = (pts: Pt[], stage: StageName, v: number, title: string) => (
+    <g className={`pcw ${col(stage) && v ? 'is-on' : ''}`}>
+      <title>{title}</title>
+      <polyline points={poly(pts)} />
     </g>
   )
-  const Box = ({ x, y, w, h: hh, stage, on = true, children, title }: { x: number; y: number; w: number; h: number; stage: StageName; on?: boolean; children?: ReactNode; title?: string }) => {
+  const Dot = ({ x, y, stage, on = true }: { x: number; y: number; stage: StageName; on?: boolean }) => {
+    const color = on ? col(stage) : null
+    return <circle className={`pdot ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined} cx={x} cy={y} r={2.6} />
+  }
+  /** A signal name as in the figure, with its value after it while the stage is busy. */
+  const N = ({ x, y, name, stage, v, anchor = 'start', on = true, reg }: { x: number; y: number; name: string; stage: StageName; v?: number; anchor?: 'start' | 'middle' | 'end'; on?: boolean; reg?: boolean }) => {
+    const color = on ? col(stage) : null
+    return (
+      <text className="pname" x={x} y={y} textAnchor={anchor}>
+        {name}
+        {color && v !== undefined && <tspan className="pval" style={{ ['--ic' as string]: color }}> {reg ? `x${v}` : compact(v >>> 0)}</tspan>}
+      </text>
+    )
+  }
+  /** A control signal name with its value. */
+  const CN = ({ x, y, name, sub, v, n, stage }: { x: number; y: number; name: string; sub?: string; v: number; n: number; stage: StageName }) => (
+    <text className="pctl" x={x} y={y}>
+      {name}{sub && <tspan className="psub" dy={2}>{sub}</tspan>}
+      <tspan className={`pctl-v ${col(stage) ? '' : 'is-off'}`} dy={sub ? -2 : 0}> {bin(v, n)}</tspan>
+    </text>
+  )
+  const Part = ({ stage, on = true, title, children }: { stage: StageName; on?: boolean; title?: string; children: ReactNode }) => {
     const color = on ? col(stage) : null
     return (
       <g className={`pbox ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined}>
         {title && <title>{title}</title>}
-        <rect x={x} y={y} width={w} height={hh} rx={4} />
         {children}
       </g>
     )
   }
-  const Mux = ({ x, y, n, stage, sel, on = true, labels }: { x: number; y: number; n: number; stage: StageName; sel: number; on?: boolean; labels: string[] }) => {
-    const hh = 20 * n + 20, color = on ? col(stage) : null
+  const Mux = ({ x, y, n, stage, sel, on = true, labels, title }: { x: number; y: number; n: number; stage: StageName; sel: number; on?: boolean; labels: string[]; title: string }) => {
+    const hh = n === 2 ? 32 : 36
+    const step = n === 2 ? 14 : 10
+    const color = on ? col(stage) : null
     return (
       <g className={`pbox ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined}>
-        <polygon points={`${x},${y} ${x + 24},${y + 8} ${x + 24},${y + hh - 8} ${x},${y + hh}`} />
-        {labels.map((l, i) => <text key={i} className="pport" x={x + 3} y={y + 14 + i * 20 + 3}>{l}</text>)}
-        {color && <line className="mux-sel" x1={x + 2} y1={y + 10 + sel * 20} x2={x + 22} y2={y + hh / 2} />}
+        <title>{title}</title>
+        <polygon points={`${x},${y} ${x + 17},${y + 6} ${x + 17},${y + hh - 6} ${x},${y + hh}`} />
+        {labels.map((l, i) => <text key={i} className="pport" x={x + 2.5} y={y + 10 + i * step}>{l}</text>)}
+        {color && <line className="mux-sel" x1={x + 2} y1={y + 7 + sel * step} x2={x + 15} y2={y + hh / 2} />}
       </g>
     )
   }
+  /** Clock triangle and "CLK" above a clocked element. */
+  const Clk = ({ x, y }: { x: number; y: number }) => (
+    <g className="pclkg"><text x={x} y={y - 9} textAnchor="middle">CLK</text><polyline points={`${x - 5},${y} ${x},${y + 6} ${x + 5},${y}`} /></g>
+  )
+  /** Hazard Unit line (input or output), blue and bold when the output is asserted. */
+  const HZ = (pts: Pt[], name: string, v: number, out: boolean, lx: number) => (
+    <g className={`phz ${out ? 'is-out' : 'is-in'} ${out && v ? 'is-on' : ''}`}>
+      <title>{`${name} = ${name.startsWith('Forward') ? bin(v, 2) : v}`}</title>
+      <polyline points={poly(pts)} />
+      {out && <text transform={`translate(${lx} 600) rotate(-90)`}>{name} <tspan className="phz-v">{name.startsWith('Forward') ? bin(v, 2) : v}</tspan></text>}
+    </g>
+  )
 
   // ---------- what is in use
   const realF = !!col('F'), realE = !!col('E'), realM = !!col('M'), realW = !!col('W')
-  const eCtrl = s.e.ctrl
-  const usesMem = s.m.MemWriteM === 1 || s.m.ResultSrcM === 1
+  const usesMem = m.MemWriteM === 1 || m.ResultSrcM === 1
   const fwdM = h.ForwardAE === 2 || h.ForwardBE === 2
   const fwdW = h.ForwardAE === 1 || h.ForwardBE === 1
   const ctlD = c.ctrlD
+  const branchOrJump = !!(e.ctrl.Branch || e.ctrl.Jump)
 
-  // control band rows
-  const ROWS = [
-    { name: 'RegWrite', y: 108, d: ctlD.RegWrite, e: eCtrl.RegWrite, m: s.m.RegWriteM, w: s.w.RegWriteW, w1: 1, to: 'W' },
-    { name: 'ResultSrc', y: 122, d: ctlD.ResultSrc, e: eCtrl.ResultSrc, m: s.m.ResultSrcM, w: s.w.ResultSrcW, w1: 2, to: 'W' },
-    { name: 'MemWrite', y: 136, d: ctlD.MemWrite, e: eCtrl.MemWrite, m: s.m.MemWriteM, w: 0, w1: 1, to: 'M' },
-    { name: 'Jump', y: 150, d: ctlD.Jump, e: eCtrl.Jump, m: 0, w: 0, w1: 1, to: 'E' },
-    { name: 'Branch', y: 164, d: ctlD.Branch, e: eCtrl.Branch, m: 0, w: 0, w1: 1, to: 'E' },
-    { name: 'ALUControl', y: 178, d: ctlD.ALUControl, e: eCtrl.ALUControl, m: 0, w: 0, w1: 3, to: 'E' },
-    { name: 'ALUSrc', y: 192, d: ctlD.ALUSrc, e: eCtrl.ALUSrc, m: 0, w: 0, w1: 1, to: 'E' },
-  ] as const
-  const bin = (v: number, n: number) => v.toString(2).padStart(n, '0')
-
-  const stageChip = (k: StageName, x: number, w: number) => {
-    const t = st[k]
-    const color = col(k)
-    const stalled = (k === 'F' && h.StallF) || (k === 'D' && h.StallD)
-    const flushed = c.flushed.some(f => t && f.seq === t.seq)
-    return (
-      <g className={`pchip ${color ? 'is-on' : ''}`} style={color ? ({ ['--ic' as string]: color }) : undefined}>
-        <rect x={x} y={6} width={w} height={40} rx={8} />
-        <text className="pchip-s" x={x + 10} y={21}>{STAGE_TITLE[k]}{stalled ? ' · stalled' : ''}{flushed ? ' · flushed at the edge' : ''}</text>
-        <text className="pchip-i" x={x + 10} y={38}>{t && t.inProgram ? label(t) : k === 'F' ? 'nothing to fetch (past the end)' : 'bubble (nop)'}</text>
-      </g>
-    )
-  }
+  // control band rows (y positions as in the figure)
+  const rows = [
+    { name: 'RegWrite', y: 78, n: 1, d: ctlD.RegWrite, e: e.ctrl.RegWrite, m: m.RegWriteM, w: w.RegWriteW },
+    { name: 'ResultSrc', sub: '1:0', y: 95, n: 2, d: ctlD.ResultSrc, e: e.ctrl.ResultSrc, m: m.ResultSrcM, w: w.ResultSrcW },
+    { name: 'MemWrite', y: 112, n: 1, d: ctlD.MemWrite, e: e.ctrl.MemWrite, m: m.MemWriteM },
+    { name: 'Jump', y: 128, n: 1, d: ctlD.Jump, e: e.ctrl.Jump },
+    { name: 'Branch', y: 145, n: 1, d: ctlD.Branch, e: e.ctrl.Branch },
+    { name: 'ALUControl', sub: '2:0', y: 161, n: 3, d: ctlD.ALUControl, e: e.ctrl.ALUControl },
+    { name: 'ALUSrc', y: 178, n: 1, d: ctlD.ALUSrc, e: e.ctrl.ALUSrc },
+  ]
 
   return (
-    <svg className="pipe-svg" viewBox="0 0 1300 700" role="img" aria-label={`Pipeline in cycle ${c.cycle}: ${(['F', 'D', 'E', 'M', 'W'] as StageName[]).map(k => `${STAGE_TITLE[k]} ${st[k]?.inProgram ? label(st[k]!) : 'empty'}`).join('; ')}`}>
-      {/* stage headers */}
-      {stageChip('F', 6, 252)}
-      {stageChip('D', 286, 306)}
-      {stageChip('E', 616, 276)}
-      {stageChip('M', 916, 176)}
-      {stageChip('W', 1116, 178)}
-
-      {/* ---------------- top rails: PCSrcE back to the PC mux, RegWriteW back to the register file */}
-      {W([[880, 159], [890, 159], [890, 56], [36, 56], [36, 244]], 'E', realE, `PCSrcE = ${c.PCSrcE}`, true)}
-      <text className={`pctl ${c.PCSrcE ? 'is-hot' : ''}`} x={600} y={52} textAnchor="middle">PCSrcE {c.PCSrcE}</text>
-      {W([[1112, 108], [1232, 108], [1232, 70], [455, 70], [455, 260]], 'W', realW, `RegWriteW = ${s.w.RegWriteW}`, true)}
-
-      {/* ---------------- Fetch */}
-      <Mux x={24} y={244} n={2} stage="F" sel={c.PCSrcE} labels={['0', '1']} on={realF || !!c.PCSrcE} />
-      {W([[48, 283], [70, 283]], 'F', true, `PCF' = ${compact(c.PCFnext)}`)}
-      <Box x={70} y={253} w={40} h={60} stage="F" title={`PC = ${compact(c.PCF)}`}><text className="ptitle" x={90} y={287} textAnchor="middle">PC</text><polyline className="pclk" points="76,313 82,306 88,313" /></Box>
-      <Val x={90} y={248} v={c.PCF} stage="F" anchor="middle" />
-      {W([[110, 283], [140, 283]], 'F')}
-      <Dot x={125} y={283} stage="F" />
-      <Box x={140} y={243} w={100} h={100} stage="F" title={`Instruction memory: InstrF = ${compact(c.InstrF)}`}>
-        <text className="ptitle" x={190} y={300} textAnchor="middle">Instruction</text><text className="ptitle" x={190} y={314} textAnchor="middle">Memory</text>
-      </Box>
-      {W([[240, 283], [268, 283]], 'F', true, `InstrF = ${compact(c.InstrF)}`)}
-      <Val x={190} y={334} v={c.InstrF} stage="F" anchor="middle" />
-      {W([[125, 283], [125, 435], [150, 435]], 'F')}
-      {W([[125, 410], [268, 410]], 'F', true, `PCF = ${compact(c.PCF)}`)}
-      <Dot x={125} y={410} stage="F" />
-      <Box x={150} y={420} w={50} h={70} stage="F" title={`PCPlus4F = ${compact(c.PCPlus4F)}`}><text className="pplus" x={178} y={461} textAnchor="middle">+</text></Box>
-      <text className="pconst" x={128} y={479} textAnchor="end">4</text>
-      {W([[132, 475], [150, 475]], 'F')}
-      {W([[200, 455], [230, 455], [230, 575], [268, 575]], 'F', true, `PCPlus4F = ${compact(c.PCPlus4F)}`)}
-      {W([[230, 520], [12, 520], [12, 263], [24, 263]], 'F', !c.PCSrcE, 'PCPlus4F → PC mux input 0')}
-      <Dot x={230} y={520} stage="F" on={!c.PCSrcE} />
-      {W([[790, 485], [810, 485], [810, 624], [4, 624], [4, 283 + 0], [4, 283], [24, 283]], 'E', !!c.PCSrcE, `PCTargetE = ${compact(c.PCTargetE)}`)}
-
-      {/* ---------------- Decode */}
-      {W([[282, 283], [300, 283]], 'D')}
-      {W([[300, 120], [300, 550]], 'D', true, `InstrD = ${compact(c.InstrD)}`)}
-      {[[130, '6:0 op'], [150, '14:12 funct3'], [170, '30 funct7₅']].map(([y, t]) => (
-        <g key={String(y)}>{W([[300, y as number], [330, y as number]], 'D')}<text className="pport" x={303} y={(y as number) - 3}>{(t as string).split(' ')[0]}</text></g>
-      ))}
-      <Box x={330} y={96} w={110} h={110} stage="D" title={`Control unit: ${c.rowD ?? 'no instruction'}`}>
-        <text className="ptitle ptitle--ctrl" x={385} y={150} textAnchor="middle">Control</text><text className="ptitle ptitle--ctrl" x={385} y={164} textAnchor="middle">Unit</text>
-      </Box>
-      {/* ImmSrc goes round the register file to the Extend unit */}
-      {W([[342, 206], [342, 470], [360, 470]], 'D', true, `ImmSrcD = ${bin(ctlD.ImmSrc, 2)}`, true)}
-      <text className="pctl" x={346} y={222}>ImmSrcD {bin(ctlD.ImmSrc, 2)}</text>
-      {W([[300, 280], [360, 280]], 'D', true, `A1 = Rs1D = x${c.Rs1D}`)}
-      {W([[300, 310], [360, 310]], 'D', true, `A2 = Rs2D = x${c.Rs2D}`)}
-      <text className="pport" x={303} y={277}>19:15</text><text className="pport" x={303} y={307}>24:20</text>
-      <Box x={360} y={260} w={110} h={140} stage="D" title={`Register file: RD1 = x${c.Rs1D} = ${compact(c.RD1)}, RD2 = x${c.Rs2D} = ${compact(c.RD2)}`}>
-        <text className="pport" x={364} y={284}>A1 x{c.Rs1D}</text><text className="pport" x={364} y={314}>A2 x{c.Rs2D}</text>
-        <text className="pport" x={364} y={354}>A3</text><text className="pport" x={364} y={384}>WD3</text>
-        <text className="pport" x={466} y={294} textAnchor="end">RD1</text><text className="pport" x={466} y={364} textAnchor="end">RD2</text>
-        <text className="pport" x={448} y={274} textAnchor="end">WE3</text>
-        <text className="ptitle" x={415} y={336} textAnchor="middle">Register</text><text className="ptitle" x={415} y={350} textAnchor="middle">File</text>
-      </Box>
-      {W([[470, 290], [598, 290]], 'D', true, `RD1 = ${compact(c.RD1)}`)}
-      <Val x={478} y={285} v={c.RD1} stage="D" />
-      {W([[470, 360], [598, 360]], 'D', true, `RD2 = ${compact(c.RD2)}`)}
-      <Val x={478} y={355} v={c.RD2} stage="D" />
-      {W([[300, 460], [360, 460]], 'D')}
-      <text className="pport" x={303} y={457}>31:7</text>
-      <Box x={360} y={440} w={110} h={44} stage="D" title={`ImmExtD = ${compact(c.ImmExtD)}`}><text className="ptitle" x={415} y={467} textAnchor="middle">Extend</text></Box>
-      {W([[470, 460], [598, 460]], 'D', true, `ImmExtD = ${compact(c.ImmExtD)}`)}
-      <Val x={478} y={455} v={c.ImmExtD} stage="D" />
-      {W([[282, 410], [598, 410]], 'D', true, 'PCD')}
-      {W([[300, 520], [598, 520]], 'D', true, `Rs1D = x${c.Rs1D}`)}
-      {W([[300, 535], [598, 535]], 'D', true, `Rs2D = x${c.Rs2D}`)}
-      {W([[300, 550], [598, 550]], 'D', true, `RdD = x${c.RdD}`)}
-      <text className="pport" x={480} y={517}>Rs1D x{c.Rs1D}</text><text className="pport" x={480} y={532}>Rs2D x{c.Rs2D}</text><text className="pport" x={480} y={547}>RdD x{c.RdD}</text>
-      {W([[282, 575], [598, 575]], 'D', true, 'PCPlus4D')}
-      {/* feedback from Writeback into the register file */}
-      {W([[1112, 550], [1215, 550], [1215, 602], [335, 602], [335, 350], [360, 350]], 'W', !!s.w.RegWriteW, `RdW = x${s.w.RdW}`)}
-      {W([[1186, 360], [1200, 360], [1200, 612], [345, 612], [345, 380], [360, 380]], 'W', !!s.w.RegWriteW, `ResultW = ${compact(c.ResultW)}`)}
-
-      {/* ---------------- control band (signals travel with the instruction) */}
-      {ROWS.map(r => {
-        const endE = r.to === 'E' ? (r.name === 'ALUControl' ? 790 : r.name === 'ALUSrc' ? 725 : r.name === 'Jump' ? 855 : 815) : REG.M
-        return (
-          <g key={r.name}>
-            {W([[440, r.y], [REG.E, r.y]], 'D', true, `${r.name}D = ${bin(r.d, r.w1)}`, true)}
-            {r.name === 'ALUControl' || r.name === 'ALUSrc'
-              ? W([[REG.E + REG_W, r.y], [endE, r.y], [endE, r.name === 'ALUControl' ? 280 : 361]], 'E', true, `${r.name}E = ${bin(r.e, r.w1)}`, true)
-              : W([[REG.E + REG_W, r.y], [endE, r.y]], 'E', true, `${r.name}E = ${bin(r.e, r.w1)}`, true)}
-            {(r.to === 'M' || r.to === 'W') && (r.name === 'MemWrite'
-              ? W([[REG.M + REG_W, r.y], [1030, r.y], [1030, 280]], 'M', true, `MemWriteM = ${r.m}`, true)
-              : W([[REG.M + REG_W, r.y], [REG.W, r.y]], 'M', true, `${r.name}M = ${bin(r.m, r.w1)}`, true))}
-            {r.name === 'ResultSrc' && W([[REG.W + REG_W, r.y], [1162, r.y], [1162, 310]], 'W', true, `ResultSrcW = ${bin(r.w, 2)}`, true)}
-            <text className="pctl" x={446} y={r.y - 3}>{r.name}D <tspan className="pctl-v">{bin(r.d, r.w1)}</tspan></text>
-            <text className="pctl" x={REG.E + REG_W + 4} y={r.y - 3}>{r.name}E <tspan className="pctl-v">{bin(r.e, r.w1)}</tspan></text>
-            {(r.to === 'M' || r.to === 'W') && <text className="pctl" x={REG.M + REG_W + 4} y={r.y - 3}>{r.name}M <tspan className="pctl-v">{bin(r.m, r.w1)}</tspan></text>}
-            {r.to === 'W' && <text className="pctl" x={REG.W + REG_W + 4} y={r.y - 3}>{r.name}W <tspan className="pctl-v">{bin(r.w, r.w1)}</tspan></text>}
-          </g>
-        )
-      })}
-
-      {/* ---------------- Execute */}
-      <Mux x={640} y={270} n={3} stage="E" sel={h.ForwardAE} labels={['00', '01', '10']} on={realE} />
-      <Mux x={670} y={340} n={3} stage="E" sel={h.ForwardBE} labels={['00', '01', '10']} on={realE} />
-      {W([[612, 290], [626, 290], [626, 284], [640, 284]], 'E', h.ForwardAE === 0, `RD1E = ${compact(s.e.RD1E)}`)}
-      {W([[612, 360], [656, 360], [656, 354], [670, 354]], 'E', h.ForwardBE === 0, `RD2E = ${compact(s.e.RD2E)}`)}
-      {/* ResultW forwarded (input 01) */}
-      {W([[618, 612], [618, 374]], 'W', fwdW, 'ResultW forwarded to Execute')}
-      {W([[618, 374], [618, 304], [640, 304]], 'W', h.ForwardAE === 1, 'ResultW → SrcA mux input 01')}
-      <Dot x={618} y={612} stage="W" on={fwdW} />
-      {W([[618, 374], [670, 374]], 'W', h.ForwardBE === 1, 'ResultW → SrcB mux input 01')}
-      <Dot x={618} y={374} stage="W" on={fwdW} />
-      {/* ALUResultM forwarded (input 10) */}
-      {W([[925, 340], [925, 245], [632, 245], [632, 324], [640, 324]], 'M', h.ForwardAE === 2, 'ALUResultM → SrcA mux input 10')}
-      {W([[632, 324], [632, 394], [670, 394]], 'M', h.ForwardBE === 2, 'ALUResultM → SrcB mux input 10')}
-      <Dot x={632} y={324} stage="M" on={fwdM} />
-      {W([[664, 304], [750, 304]], 'E', true, `SrcAE = ${compact(c.SrcAE)}`)}
-      <Val x={698} y={299} v={c.SrcAE} stage="E" />
-      {W([[694, 374], [715, 374]], 'E', !eCtrl.ALUSrc, `WriteDataE = ${compact(c.WriteDataE)}`)}
-      {W([[705, 374], [705, 440], [REG.M, 440]], 'E', true, `WriteDataE = ${compact(c.WriteDataE)}`)}
-      <Dot x={705} y={374} stage="E" />
-      <Val x={712} y={436} v={c.WriteDataE} stage="E" />
-      <Mux x={715} y={361} n={2} stage="E" sel={eCtrl.ALUSrc} labels={['0', '1']} on={realE} />
-      {W([[612, 460], [700, 460], [700, 401], [715, 401]], 'E', !!eCtrl.ALUSrc, `ImmExtE = ${compact(s.e.ImmExtE)}`)}
-      {W([[700, 460], [700, 505], [740, 505]], 'E', true)}
-      <Dot x={700} y={460} stage="E" />
-      {W([[739, 391], [750, 391]], 'E', true, `SrcBE = ${compact(c.SrcBE)}`)}
-      <Box x={750} y={270} w={50} h={140} stage="E" title={`ALU: ${compact(c.SrcAE)} op ${compact(c.SrcBE)} = ${compact(c.ALUResultE)}`}>
-        <text className="ptitle" x={775} y={344} textAnchor="middle">ALU</text>
-      </Box>
-      {W([[800, 340], [REG.M, 340]], 'E', true, `ALUResultE = ${compact(c.ALUResultE)}`)}
-      <Val x={806} y={335} v={c.ALUResultE} stage="E" />
-      {/* Zero → AND (Branch) → OR (Jump) → PCSrcE */}
-      {W([[800, 290], [808, 290], [808, 180], [815, 180]], 'E', !!eCtrl.Branch, `ZeroE = ${c.ZeroE}`, true)}
-      <text className="pport" x={803} y={286}>Zero</text>
+    <svg className="pipe-svg" viewBox="0 0 1040 660" role="img" aria-label={`Pipelined datapath in cycle ${c.cycle}: ${(['F', 'D', 'E', 'M', 'W'] as StageName[]).map(k => `${STAGE_TITLE[k]} ${st[k]?.inProgram ? label(st[k]!) : 'empty'}`).join('; ')}`}>
+      {/* ================= top: Branch / Zero / Jump → PCSrcE, and RegWriteW back to the register file */}
+      {C([[588, 35], [45, 35], [45, 241]], 'E', c.PCSrcE, `PCSrcE = ${c.PCSrcE}`)}
+      <text className={`pctl ${c.PCSrcE ? 'is-hot' : ''}`} x={540} y={31}>PCSrcE <tspan className="pctl-v">{c.PCSrcE}</tspan></text>
       <g className={`pbox ${realE ? 'is-on' : ''}`} style={realE ? ({ ['--ic' as string]: col('E') }) : undefined}>
-        <path d="M815,160 h14 a12,12 0 0 1 0,24 h-14 z" />
-        <path d="M850,142 q6,9 0,20 q22,0 30,-10 q-8,-10 -30,-10 z" />
+        <title>{`PCSrcE = (BranchE AND ZeroE) OR JumpE = (${e.ctrl.Branch} AND ${c.ZeroE}) OR ${e.ctrl.Jump} = ${c.PCSrcE}`}</title>
+        <path d="M635,26 h-12 a9,9 0 0 0 0,18 h12 z" />
+        <path d="M608,24 q-6,11 0,22 q-14,0 -20,-11 q6,-11 20,-11 z" />
       </g>
-      {W([[841, 172], [846, 172], [846, 157], [852, 157]], 'E', true, 'BranchE AND ZeroE', true)}
-      {W([[REG.E + REG_W, 150], [855, 150]], 'E', true, undefined, true)}
-      {W([[612, 410], [690, 410], [690, 470], [740, 470]], 'E', true, `PCE = ${compact(s.e.PCE)}`)}
-      <Box x={740} y={455} w={50} h={60} stage="E" on={realE} title={`PCTargetE = PCE + ImmExtE = ${compact(c.PCTargetE)}`}><text className="pplus" x={768} y={491} textAnchor="middle">+</text></Box>
-      <Val x={794} y={480} v={c.PCTargetE} stage="E" on={!!(eCtrl.Branch || eCtrl.Jump)} />
-      {W([[612, 550], [REG.M, 550]], 'E', true, `RdE = x${s.e.RdE}`)}
-      {W([[612, 575], [REG.M, 575]], 'E', true, 'PCPlus4E')}
-      <text className="pport" x={616} y={547}>RdE x{s.e.RdE}</text>
+      {C([[614, 35], [605, 35]], 'E', e.ctrl.Branch & c.ZeroE, 'BranchE AND ZeroE')}
+      {C([[REG.E + RW, 145], [648, 145], [648, 40], [635, 40]], 'E', e.ctrl.Branch, `BranchE = ${e.ctrl.Branch}`)}
+      {C([[REG.E + RW, 128], [611, 128], [611, 42], [606, 42]], 'E', e.ctrl.Jump, `JumpE = ${e.ctrl.Jump}`)}
+      {D([[738, 242], [741, 242], [741, 30], [635, 30]], 'E', !!e.ctrl.Branch, `ZeroE = ${c.ZeroE}`)}
+      <N x={700} y={26} name="ZeroE" stage="E" v={c.ZeroE} on={!!e.ctrl.Branch} />
+      {C([[REG.W + RW, 78], [1025, 78], [1025, 12], [340, 12], [340, 215], [300, 215], [300, 230]], 'W', w.RegWriteW, `RegWriteW = ${w.RegWriteW}`)}
 
-      {/* ---------------- Memory */}
-      {W([[912, 340], [950, 340]], 'M', usesMem, `ALUResultM = ${compact(s.m.ALUResultM)}`)}
-      {W([[925, 340], [925, 420], [REG.W, 420]], 'M', true, `ALUResultM = ${compact(s.m.ALUResultM)}`)}
-      <Dot x={925} y={340} stage="M" />
-      <Val x={914} y={335} v={s.m.ALUResultM} stage="M" />
-      {W([[912, 440], [935, 440], [935, 380], [950, 380]], 'M', !!s.m.MemWriteM, `WriteDataM = ${compact(s.m.WriteDataM)}`)}
-      <Box x={950} y={280} w={100} h={120} stage="M" on={realM && usesMem} title={`Data memory: ReadDataM = ${compact(c.ReadDataM)}`}>
-        <text className="pport" x={954} y={344}>A</text><text className="pport" x={954} y={384}>WD</text><text className="pport" x={1046} y={344} textAnchor="end">RD</text>
-        <text className="pport" x={1030} y={294} textAnchor="middle">WE</text>
-        <text className="ptitle" x={1000} y={360} textAnchor="middle">Data</text><text className="ptitle" x={1000} y={374} textAnchor="middle">Memory</text>
-      </Box>
-      {W([[1050, 340], [REG.W, 340]], 'M', s.m.ResultSrcM === 1, `ReadDataM = ${compact(c.ReadDataM)}`)}
-      <Val x={1053} y={335} v={c.ReadDataM} stage="M" on={s.m.ResultSrcM === 1} />
-      {W([[912, 550], [REG.W, 550]], 'M', true, `RdM = x${s.m.RdM}`)}
-      {W([[912, 575], [REG.W, 575]], 'M', true, 'PCPlus4M')}
-      <text className="pport" x={916} y={547}>RdM x{s.m.RdM}</text>
+      {/* ================= Fetch */}
+      <Mux x={38} y={238} n={2} stage="F" sel={c.PCSrcE} labels={['0', '1']} on={realF || !!c.PCSrcE} title={`PC mux: PCF' = ${c.PCSrcE ? 'PCTargetE' : 'PCPlus4F'} = ${compact(c.PCFnext)}`} />
+      {D([[55, 254], [80, 254]], 'F', true, `PCF' = ${compact(c.PCFnext)}`)}
+      <Clk x={88} y={240} />
+      <Part stage="F" title={`PC register = ${compact(c.PCF)}`}><rect x={80} y={240} width={16} height={36} rx={1} /></Part>
+      <text className="pport" x={88} y={272} textAnchor="middle">EN</text>
+      <circle className="pbubble" cx={88} cy={279} r={3} />
+      <N x={60} y={250} name="PCF'" stage="F" />
+      {D([[96, 258], [120, 258]], 'F', true, `PCF = ${compact(c.PCF)}`)}
+      <N x={99} y={253} name="PCF" stage="F" v={c.PCF} />
+      <Dot x={108} y={258} stage="F" />
+      <Part stage="F" title={`Instruction memory: InstrF = ${compact(c.InstrF)}`}>
+        <rect x={120} y={245} width={65} height={85} />
+        <text className="pport" x={124} y={262}>A</text><text className="pport" x={181} y={262} textAnchor="end">RD</text>
+        <text className="ptitle" x={152} y={290} textAnchor="middle">Instruction</text><text className="ptitle" x={152} y={302} textAnchor="middle">Memory</text>
+      </Part>
+      {D([[185, 258], [REG.D, 258]], 'F', true, `InstrF = ${compact(c.InstrF)}`)}
+      {D([[108, 258], [108, 349], [REG.D, 349]], 'F', true, `PCF = ${compact(c.PCF)}`)}
+      {D([[108, 370], [130, 370]], 'F')}
+      <Dot x={108} y={349} stage="F" />
+      <Part stage="F" title={`PCPlus4F = PCF + 4 = ${compact(c.PCPlus4F)}`}>
+        <polygon points="130,358 165,370 165,392 130,404 130,386 136,381 130,376" />
+        <text className="pplus" x={152} y={386} textAnchor="middle">+</text>
+      </Part>
+      <text className="pconst" x={118} y={396} textAnchor="end">4</text>
+      {D([[121, 392], [130, 392]], 'F')}
+      {D([[165, 381], [178, 381], [178, 455], [REG.D, 455]], 'F', true, `PCPlus4F = ${compact(c.PCPlus4F)}`)}
+      {D([[178, 455], [178, 462], [30, 462], [30, 249], [38, 249]], 'F', !c.PCSrcE, 'PCPlus4F → PC mux input 0')}
+      <Dot x={178} y={455} stage="F" on={!c.PCSrcE} />
+      <N x={36} y={476} name="PCPlus4F" stage="F" v={c.PCPlus4F} />
+      {D([[700, 353], [725, 353], [725, 487], [20, 487], [20, 263], [38, 263]], 'E', !!c.PCSrcE, `PCTargetE = ${compact(c.PCTargetE)}`)}
+      <N x={660} y={483} name="PCTargetE" stage="E" v={c.PCTargetE} on={branchOrJump} />
 
-      {/* ---------------- Writeback */}
-      <Mux x={1150} y={310} n={3} stage="W" sel={s.w.ResultSrcW} labels={['00', '01', '10']} on={realW} />
-      {W([[1112, 420], [1130, 420], [1130, 330], [1150, 330]], 'W', s.w.ResultSrcW === 0, `ALUResultW = ${compact(s.w.ALUResultW)}`)}
-      {W([[1112, 340], [1140, 340], [1140, 350], [1150, 350]], 'W', s.w.ResultSrcW === 1, `ReadDataW = ${compact(s.w.ReadDataW)}`)}
-      {W([[1112, 575], [1120, 575], [1120, 370], [1150, 370]], 'W', s.w.ResultSrcW === 2, `PCPlus4W = ${compact(s.w.PCPlus4W)}`)}
-      {W([[1174, 350], [1186, 350], [1186, 360]], 'W', true, `ResultW = ${compact(c.ResultW)}`)}
-      <Val x={1180} y={345} v={c.ResultW} stage="W" />
-      <text className="pport" x={1116} y={547}>RdW x{s.w.RdW}</text>
+      {/* ================= Decode */}
+      {D([[REG.D + RW, 258], [262, 258]], 'D', true, `InstrD = ${compact(c.InstrD)}`)}
+      <N x={225} y={253} name="InstrD" stage="D" />
+      {D([[262, 148], [262, 425]], 'D')}
+      {([[155, '6:0'], [170, '14:12'], [187, '30']] as const).map(([y, t]) => <g key={y}>{D([[262, y], [285, y]], 'D')}<text className="pport" x={264} y={y - 2}>{t}</text></g>)}
+      <Part stage="D" title={`Control unit: ${c.rowD ?? 'no instruction (all signals 0)'}`}>
+        <rect x={285} y={68} width={45} height={138} rx={8} />
+        <text className="ptitle ptitle--ctrl" x={307} y={85} textAnchor="middle">Control</text><text className="ptitle ptitle--ctrl" x={307} y={97} textAnchor="middle">Unit</text>
+        <text className="pport" x={288} y={158}>op</text><text className="pport" x={288} y={173}>funct3</text><text className="pport" x={288} y={190}>funct7₅</text>
+      </Part>
+      {/* ImmSrcD round the register file down to Extend */}
+      {C([[330, 195], [408, 195], [408, 340], [335, 340], [335, 413]], 'D', ctlD.ImmSrc || 1, `ImmSrcD = ${bin(ctlD.ImmSrc, 2)}`)}
+      <CN x={337} y={192} name="ImmSrcD" sub="1:0" v={ctlD.ImmSrc} n={2} stage="D" />
+      {D([[262, 250], [285, 250]], 'D', true, `A1 = Rs1D = x${c.Rs1D}`)}
+      {D([[262, 282], [285, 282]], 'D', true, `A2 = Rs2D = x${c.Rs2D}`)}
+      <text className="pport" x={264} y={247}>19:15</text><text className="pport" x={264} y={279}>24:20</text>
+      <Clk x={300} y={230} />
+      <Part stage="D" title={`Register file: RD1 = x${c.Rs1D} = ${compact(c.RD1)}, RD2 = x${c.Rs2D} = ${compact(c.RD2)}`}>
+        <rect x={285} y={230} width={115} height={100} />
+        <text className="pport" x={312} y={242}>WE3</text>
+        <text className="pport" x={289} y={253}>A1</text><text className="pport" x={289} y={285}>A2</text><text className="pport" x={289} y={301}>A3</text><text className="pport" x={289} y={318}>WD3</text>
+        <text className="pport" x={396} y={253} textAnchor="end">RD1</text><text className="pport" x={396} y={285} textAnchor="end">RD2</text>
+        <text className="ptitle" x={360} y={312} textAnchor="middle">Register</text><text className="ptitle" x={360} y={324} textAnchor="middle">File</text>
+      </Part>
+      {D([[400, 250], [REG.E, 250]], 'D', true, `RD1 = ${compact(c.RD1)}`)}
+      {D([[400, 282], [REG.E, 282]], 'D', true, `RD2 = ${compact(c.RD2)}`)}
+      <N x={412} y={246} name="RD1" stage="D" v={c.RD1} />
+      <N x={412} y={278} name="RD2" stage="D" v={c.RD2} />
+      {D([[REG.D + RW, 349], [REG.E, 349]], 'D', true, 'PCD')}
+      <N x={410} y={345} name="PCD" stage="D" v={s.d.PCD} />
+      {D([[262, 358], [REG.E, 358]], 'D', true, `Rs1D = x${c.Rs1D}`)}
+      {D([[262, 374], [REG.E, 374]], 'D', true, `Rs2D = x${c.Rs2D}`)}
+      {D([[262, 390], [REG.E, 390]], 'D', true, `RdD = x${c.RdD}`)}
+      <text className="pport" x={264} y={355}>19:15</text><text className="pport" x={264} y={371}>24:20</text><text className="pport" x={264} y={387}>11:7</text>
+      <N x={450} y={355} name="Rs1D" stage="D" v={c.Rs1D} reg />
+      <N x={455} y={371} name="Rs2D" stage="D" v={c.Rs2D} reg />
+      <N x={455} y={387} name="RdD" stage="D" v={c.RdD} reg />
+      {D([[262, 425], [285, 425]], 'D')}
+      <text className="pport" x={264} y={422}>31:7</text>
+      <Part stage="D" title={`Extend: ExtImmD = ${compact(c.ImmExtD)}`}>
+        <polygon points="285,420 380,406 380,440 285,440" />
+        <text className="ptitle" x={335} y={433} textAnchor="middle">Extend</text>
+      </Part>
+      {D([[380, 422], [REG.E, 422]], 'D', true, `ExtImmD = ${compact(c.ImmExtD)}`)}
+      <N x={410} y={418} name="ExtImmD" stage="D" v={c.ImmExtD} />
+      {D([[REG.D + RW, 455], [REG.E, 455]], 'D', true, 'PCPlus4D')}
+      <N x={410} y={451} name="PCPlus4D" stage="D" v={s.d.PCPlus4D} />
+      {/* Writeback feedback: RdW → A3, ResultW → WD3 */}
+      {D([[REG.W + RW, 390], [935, 390], [935, 545], [240, 545], [240, 298], [285, 298]], 'W', !!w.RegWriteW, `RdW = x${w.RdW}`)}
+      {D([[1000, 268], [1012, 268], [1012, 535], [230, 535], [230, 315], [285, 315]], 'W', !!w.RegWriteW, `ResultW = ${compact(c.ResultW)}`)}
 
-      {/* ---------------- pipeline registers */}
-      {(['D', 'E', 'M', 'W'] as const).map(k => {
+      {/* ================= control band */}
+      {rows.map(r => (
+        <g key={r.name}>
+          {C([[330, r.y], [REG.E, r.y]], 'D', r.d, `${r.name}D = ${bin(r.d, r.n)}`)}
+          <CN x={337} y={r.y - 3} name={`${r.name}D`} sub={r.sub} v={r.d} n={r.n} stage="D" />
+          <CN x={REG.E + RW + 4} y={r.y - 3} name={`${r.name}E`} sub={r.sub} v={r.e} n={r.n} stage="E" />
+          {r.m !== undefined && <>
+            {r.name === 'MemWrite'
+              ? <>{C([[REG.E + RW, r.y], [REG.M, r.y]], 'E', r.e, `${r.name}E = ${r.e}`)}{C([[REG.M + RW, r.y], [870, r.y], [870, 225]], 'M', r.m, `MemWriteM = ${r.m}`)}</>
+              : <>{C([[REG.E + RW, r.y], [REG.M, r.y]], 'E', r.e, `${r.name}E = ${bin(r.e, r.n)}`)}{C([[REG.M + RW, r.y], [REG.W, r.y]], 'M', r.m, `${r.name}M = ${bin(r.m, r.n)}`)}</>}
+            <CN x={REG.M + RW + 4} y={r.y - 3} name={`${r.name}M`} sub={r.sub} v={r.m} n={r.n} stage="M" />
+          </>}
+          {r.w !== undefined && <CN x={REG.W + RW + 4} y={r.y - 3} name={`${r.name}W`} sub={r.sub} v={r.w} n={r.n} stage="W" />}
+        </g>
+      ))}
+      {C([[REG.W + RW, 95], [992, 95], [992, 251]], 'W', w.ResultSrcW || (realW ? 1 : 0), `ResultSrcW = ${bin(w.ResultSrcW, 2)}`)}
+      {C([[REG.E + RW, 161], [720, 161], [720, 240]], 'E', realE ? 1 : 0, `ALUControlE = ${bin(e.ctrl.ALUControl, 3)}`)}
+      {C([[REG.E + RW, 178], [661, 178], [661, 276]], 'E', e.ctrl.ALUSrc, `ALUSrcE = ${e.ctrl.ALUSrc}`)}
+      <text className="pport" x={693} y={106}>0</text>
+
+      {/* ================= Execute */}
+      <Mux x={595} y={238} n={3} stage="E" sel={h.ForwardAE} labels={['00', '01', '10']} on={realE} title={`SrcA forwarding mux: ForwardAE = ${bin(h.ForwardAE, 2)}`} />
+      <Mux x={612} y={274} n={3} stage="E" sel={h.ForwardBE} labels={['00', '01', '10']} on={realE} title={`SrcB forwarding mux: ForwardBE = ${bin(h.ForwardBE, 2)}`} />
+      {D([[REG.E + RW, 250], [580, 250], [580, 245], [595, 245]], 'E', h.ForwardAE === 0, `RD1E = ${compact(e.RD1E)}`)}
+      <N x={518} y={246} name="RD1E" stage="E" v={e.RD1E} on={h.ForwardAE === 0} />
+      {D([[REG.E + RW, 282], [612, 282]], 'E', h.ForwardBE === 0, `RD2E = ${compact(e.RD2E)}`)}
+      <N x={518} y={278} name="RD2E" stage="E" v={e.RD2E} on={h.ForwardBE === 0} />
+      {/* ResultW forwarded (input 01) */}
+      {D([[588, 535], [588, 291]], 'W', fwdW, 'ResultW forwarded into Execute')}
+      {D([[588, 291], [612, 291]], 'W', h.ForwardBE === 1, 'ResultW → SrcB forwarding mux input 01')}
+      {D([[588, 291], [588, 255], [595, 255]], 'W', h.ForwardAE === 1, 'ResultW → SrcA forwarding mux input 01')}
+      <Dot x={588} y={535} stage="W" on={fwdW} />
+      {/* ALUResultM forwarded (input 10) */}
+      {D([[790, 268], [790, 520], [580, 520], [580, 301]], 'M', fwdM, 'ALUResultM forwarded into Execute')}
+      {D([[580, 301], [612, 301]], 'M', h.ForwardBE === 2, 'ALUResultM → SrcB forwarding mux input 10')}
+      {D([[580, 301], [580, 265], [595, 265]], 'M', h.ForwardAE === 2, 'ALUResultM → SrcA forwarding mux input 10')}
+      {D([[612, 256], [700, 256]], 'E', true, `SrcAE = ${compact(c.SrcAE)}`)}
+      <N x={665} y={251} name="SrcAE" stage="E" v={c.SrcAE} />
+      {D([[629, 292], [652, 292]], 'E', !e.ctrl.ALUSrc, `WriteDataE = ${compact(c.WriteDataE)}`)}
+      {D([[640, 292], [640, 312], [REG.M, 312]], 'E', true, `WriteDataE = ${compact(c.WriteDataE)}`)}
+      <Dot x={640} y={292} stage="E" />
+      <N x={672} y={308} name="WriteDataE" stage="E" v={c.WriteDataE} />
+      <Mux x={652} y={276} n={2} stage="E" sel={e.ctrl.ALUSrc} labels={['0', '1']} on={realE} title={`ALUSrc mux: SrcBE = ${e.ctrl.ALUSrc ? 'ExtImmE' : 'WriteDataE'}`} />
+      {D([[669, 292], [700, 290]], 'E', true, `SrcBE = ${compact(c.SrcBE)}`)}
+      <N x={672} y={287} name="SrcBE" stage="E" v={c.SrcBE} />
+      <Part stage="E" title={`ALU: ${compact(c.SrcAE)} op ${compact(c.SrcBE)} = ${compact(c.ALUResultE)}`}>
+        <polygon points="700,236 738,250 738,290 700,304 700,278 708,270 700,262" />
+        <text className="ptitle" x={724} y={274} textAnchor="middle" transform="rotate(-90 724 270)">ALU</text>
+      </Part>
+      {D([[738, 268], [REG.M, 268]], 'E', true, `ALUResultE = ${compact(c.ALUResultE)}`)}
+      {/* PCTarget adder */}
+      {D([[REG.E + RW, 349], [660, 349]], 'E', branchOrJump, `PCE = ${compact(e.PCE)}`)}
+      <N x={518} y={345} name="PCE" stage="E" v={e.PCE} on={branchOrJump} />
+      {D([[REG.E + RW, 422], [645, 422], [645, 299], [652, 299]], 'E', !!e.ctrl.ALUSrc, `ExtImmE = ${compact(e.ImmExtE)}`)}
+      {D([[645, 368], [660, 368]], 'E', branchOrJump)}
+      <Dot x={645} y={368} stage="E" />
+      <N x={518} y={418} name="ExtImmE" stage="E" v={e.ImmExtE} />
+      <Part stage="E" on={realE && branchOrJump} title={`PCTargetE = PCE + ExtImmE = ${compact(c.PCTargetE)}`}>
+        <polygon points="660,326 700,340 700,366 660,380 660,360 667,353 660,346" />
+        <text className="pplus" x={684} y={358} textAnchor="middle">+</text>
+      </Part>
+      {D([[REG.E + RW, 358], [530, 358]], 'E', true, `Rs1E = x${e.Rs1E}`)}
+      {D([[REG.E + RW, 374], [545, 374]], 'E', true, `Rs2E = x${e.Rs2E}`)}
+      {D([[REG.E + RW, 390], [REG.M, 390]], 'E', true, `RdE = x${e.RdE}`)}
+      <N x={517} y={355} name="Rs1E" stage="E" v={e.Rs1E} reg />
+      <N x={517} y={371} name="Rs2E" stage="E" v={e.Rs2E} reg />
+      <N x={517} y={387} name="RdE" stage="E" v={e.RdE} reg />
+      {D([[REG.E + RW, 455], [REG.M, 455]], 'E', true, 'PCPlus4E')}
+      <N x={662} y={451} name="PCPlus4E" stage="E" v={e.PCPlus4E} />
+
+      {/* ================= Memory */}
+      {D([[REG.M + RW, 268], [825, 268]], 'M', usesMem, `ALUResultM = ${compact(m.ALUResultM)}`)}
+      <N x={765} y={263} name="ALUResultM" stage="M" v={m.ALUResultM} />
+      <Dot x={790} y={268} stage="M" />
+      {D([[790, 268], [790, 207], [REG.W, 207]], 'M', true, `ALUResultM = ${compact(m.ALUResultM)}`)}
+      {D([[REG.M + RW, 312], [825, 312]], 'M', !!m.MemWriteM, `WriteDataM = ${compact(m.WriteDataM)}`)}
+      <N x={765} y={308} name="WriteDataM" stage="M" v={m.WriteDataM} on={!!m.MemWriteM} />
+      <Clk x={850} y={225} />
+      <Part stage="M" on={realM && usesMem} title={`Data memory: ReadDataM = ${compact(c.ReadDataM)}`}>
+        <rect x={825} y={225} width={70} height={105} />
+        <text className="pport" x={868} y={238}>WE</text>
+        <text className="pport" x={829} y={271}>A</text><text className="pport" x={829} y={315}>WD</text><text className="pport" x={891} y={271} textAnchor="end">RD</text>
+        <text className="ptitle" x={860} y={290} textAnchor="middle">Data</text><text className="ptitle" x={860} y={302} textAnchor="middle">Memory</text>
+      </Part>
+      {D([[895, 268], [REG.W, 268]], 'M', m.ResultSrcM === 1, `ReadDataM = ${compact(c.ReadDataM)}`)}
+      {D([[REG.M + RW, 390], [REG.W, 390]], 'M', true, `RdM = x${m.RdM}`)}
+      <N x={765} y={387} name="RdM" stage="M" v={m.RdM} reg />
+      {D([[REG.M + RW, 455], [REG.W, 455]], 'M', true, 'PCPlus4M')}
+      <N x={765} y={451} name="PCPlus4M" stage="M" v={m.PCPlus4M} />
+
+      {/* ================= Writeback */}
+      <Mux x={985} y={248} n={3} stage="W" sel={w.ResultSrcW} labels={['00', '01', '10']} on={realW} title={`Result mux: ResultSrcW = ${bin(w.ResultSrcW, 2)}`} />
+      {D([[REG.W + RW, 207], [970, 207], [970, 256], [985, 256]], 'W', w.ResultSrcW === 0, `ALUResultW = ${compact(w.ALUResultW)}`)}
+      {D([[REG.W + RW, 266], [985, 266]], 'W', w.ResultSrcW === 1, `ReadDataW = ${compact(w.ReadDataW)}`)}
+      <N x={920} y={262} name="ReadDataW" stage="W" v={w.ReadDataW} on={w.ResultSrcW === 1} />
+      {D([[REG.W + RW, 455], [960, 455], [960, 276], [985, 276]], 'W', w.ResultSrcW === 2, `PCPlus4W = ${compact(w.PCPlus4W)}`)}
+      <N x={940} y={470} name="PCPlus4W" stage="W" v={w.PCPlus4W} on={w.ResultSrcW === 2} />
+      <N x={920} y={387} name="RdW" stage="W" v={w.RdW} reg />
+      <N x={1008} y={528} name="ResultW" stage="W" v={c.ResultW} anchor="end" />
+
+      {/* ================= pipeline registers */}
+      {([['D', 230, 470], ['E', 230, 470], ['M', 215, 470], ['W', 200, 470]] as const).map(([k, top, bot]) => {
         const x = REG[k]
-        const left: StageName = k === 'D' ? 'F' : k === 'E' ? 'D' : k === 'M' ? 'E' : 'M'
-        const held = (k === 'D' && h.StallD) ? 'hold' : (k === 'D' && h.FlushD) || (k === 'E' && h.FlushE) ? 'clear' : ''
+        const held = k === 'D' && h.StallD ? 'hold' : (k === 'D' && h.FlushD) || (k === 'E' && h.FlushE) ? 'clear' : ''
         return (
           <g key={k} className={`preg ${held ? 'is-' + held : ''}`}>
-            <title>{`${k === 'D' ? 'IF/ID' : k === 'E' ? 'ID/EX' : k === 'M' ? 'EX/MEM' : 'MEM/WB'} pipeline register${held === 'hold' ? ': holds its value at this edge (stall)' : held === 'clear' ? ': cleared at this edge (bubble)' : ''}`}</title>
-            <rect x={x} y={REG_TOP} width={REG_W} height={REG_BOT - REG_TOP} rx={2} />
-            <polyline className="pclk" points={`${x + 2},${REG_BOT} ${x + 7},${REG_BOT - 7} ${x + 12},${REG_BOT}`} />
-            {held && <text className="preg-tag" x={x + 7} y={REG_TOP - 4} textAnchor="middle">{held === 'hold' ? 'EN=0' : 'CLR'}</text>}
-            <title>{left}</title>
+            <title>{`${k === 'D' ? 'IF/ID' : k === 'E' ? 'ID/EX' : k === 'M' ? 'EX/MEM' : 'MEM/WB'} pipeline register${held === 'hold' ? ': EN = 0, it keeps its value at this edge (stall)' : held === 'clear' ? ': CLR = 1, it is cleared to a bubble at this edge (flush)' : ''}`}</title>
+            <rect x={x} y={top} width={RW} height={bot - top} />
+            <Clk x={x + RW / 2} y={top} />
+            {k === 'D' && <><text className="pport preg-pin" x={x + 3} y={bot - 3} transform={`rotate(-90 ${x + 4} ${bot - 4})`}>EN</text><circle className="pbubble" cx={x + 3} cy={bot + 3} r={3} /><text className="pport preg-pin" x={x + 13} y={bot - 3} transform={`rotate(-90 ${x + 12} ${bot - 4})`}>CLR</text></>}
+            {k === 'E' && <text className="pport preg-pin" x={x + 10} y={bot - 3} transform={`rotate(-90 ${x + 10} ${bot - 4})`}>CLR</text>}
           </g>
         )
       })}
 
-      {/* ---------------- Hazard Unit */}
+      {/* ================= Hazard Unit */}
       <g className="phu">
-        <rect x={250} y={640} width={850} height={50} rx={8} />
-        <text className="phu-t" x={675} y={686} textAnchor="middle">Hazard Unit</text>
-        <text className="phu-in" x={330} y={656}>Rs1D x{c.Rs1D} · Rs2D x{c.Rs2D}</text>
-        <text className="phu-in" x={720} y={656}>Rs1E x{s.e.Rs1E} · Rs2E x{s.e.Rs2E} · RdE x{s.e.RdE} · ResultSrcE₀ {eCtrl.ResultSrc & 1} · PCSrcE {c.PCSrcE}</text>
-        <text className="phu-in" x={720} y={670}>RdM x{s.m.RdM} · RegWriteM {s.m.RegWriteM} · RdW x{s.w.RdW} · RegWriteW {s.w.RegWriteW}</text>
+        <title>Hazard Unit: forwarding, load stalls and branch flushes</title>
+        <rect x={65} y={605} width={920} height={42} rx={14} />
+        <text className="phu-t" x={525} y={631} textAnchor="middle">Hazard Unit</text>
       </g>
-      {H([[250, 665], [90, 665], [90, 313]], 'StallF', h.StallF, 94, 334)}
-      {H([[272, 640], [272, REG_BOT]], 'StallD', h.StallD, 256, 630, 'end')}
-      {H([[280, 640], [280, REG_BOT]], 'FlushD', h.FlushD, 286, 630)}
-      {H([[605, 640], [605, REG_BOT]], 'FlushE', h.FlushE, 611, 630)}
-      {H([[652, 640], [652, 330]], 'ForwardAE', h.ForwardAE, 647, 500, 'end')}
-      {H([[682, 640], [682, 400]], 'ForwardBE', h.ForwardBE, 687, 535)}
+      {/* outputs */}
+      {HZ([[88, 605], [88, 282]], 'StallF', h.StallF, true, 85)}
+      {HZ([[198, 605], [198, 476]], 'StallD', h.StallD, true, 195)}
+      {HZ([[208, 605], [208, 470]], 'FlushD', h.FlushD, true, 218)}
+      {HZ([[507, 605], [507, 470]], 'FlushE', h.FlushE, true, 517)}
+      {HZ([[600, 605], [600, 272]], 'ForwardAE', h.ForwardAE, true, 597)}
+      {HZ([[621, 605], [621, 308]], 'ForwardBE', h.ForwardBE, true, 631)}
+      {/* inputs */}
+      {HZ([[425, 358], [425, 605]], 'Rs1D', c.Rs1D, false, 0)}
+      {HZ([[440, 374], [440, 605]], 'Rs2D', c.Rs2D, false, 0)}
+      {HZ([[530, 358], [530, 605]], 'Rs1E', e.Rs1E, false, 0)}
+      {HZ([[545, 374], [545, 605]], 'Rs2E', e.Rs2E, false, 0)}
+      {HZ([[558, 390], [558, 605]], 'RdE', e.RdE, false, 0)}
+      {HZ([[695, 95], [695, 605]], 'ResultSrcE0', e.ctrl.ResultSrc & 1, false, 0)}
+      {HZ([[45, 35], [45, 30], [8, 30], [8, 626], [65, 626]], 'PCSrcE', c.PCSrcE, false, 0)}
+      {HZ([[810, 78], [810, 605]], 'RegWriteM', m.RegWriteM, false, 0)}
+      {HZ([[820, 390], [820, 605]], 'RdM', m.RdM, false, 0)}
+      {HZ([[935, 545], [935, 605]], 'RdW', w.RdW, false, 0)}
+      {HZ([[950, 78], [950, 605]], 'RegWriteW', w.RegWriteW, false, 0)}
     </svg>
   )
 }
